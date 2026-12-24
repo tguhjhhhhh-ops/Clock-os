@@ -1,0 +1,3 @@
+name: Build Clock OS
+on: [workflow_dispatch]
+jobs: {build: {runs-on: ubuntu-latest, steps: [{name: Download Android system, run: "curl -L -o bliss.iso https://sourceforge.net/projects/blissos-dev/files/Official/bleeding_edge/Bliss-v16.9.7-x86_64-OFFICIAL-gapps-20240820.iso/download && ls -lh bliss.iso && sudo apt-get update && sudo apt-get install -y p7zip-full && 7z l bliss.iso | head -n 100"}]}}
