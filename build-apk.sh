@@ -147,28 +147,4 @@ public class MainActivity extends Activity {
   lock.setOnClickListener(v->fadeOut(lock));
   root.addView(lock,new FrameLayout.LayoutParams(-1,-1));
   boot=new LinearLayout(this); boot.setOrientation(LinearLayout.VERTICAL); boot.setGravity(Gravity.CENTER);
-  boot.setBackgroundColor(Color.BLACK); boot.setVisibility(View.GONE);
-  ImageView logo=new ImageView(this); logo.setImageResource(R.drawable.logo);
-  logo.setLayoutParams(new LinearLayout.LayoutParams(520,520)); boot.addView(logo);
-  TextView bootName=new TextView(this); bootName.setText("Clock OS"); bootName.setTextSize(30);
-  bootName.setTextColor(Color.WHITE); bootName.setGravity(Gravity.CENTER); boot.addView(bootName);
-  root.addView(boot,new FrameLayout.LayoutParams(-1,-1));
-  setContentView(root);
-  showBoot();
- }
- public void onBackPressed(){ if(drawer.getVisibility()==View.VISIBLE) fadeOut(drawer); }
-}
-JAVA
-BT=$ANDROID_HOME/build-tools/34.0.0
-AJ=$ANDROID_HOME/platforms/android-34/android.jar
-$BT/aapt2 compile --dir apk/res -o apk/res.zip
-$BT/aapt2 link --version-code 4 --version-name 2.0 -o apk/unsigned.apk -I $AJ --manifest apk/AndroidManifest.xml apk/res.zip --java apk/gen
-javac --release 8 -cp $AJ -d apk/classes $(find apk/gen apk/src -name "*.java")
-$ANDROID_HOME/build-tools/30.0.3/d8 --min-api 26 --lib $AJ --output apk/dex $(find apk/classes -name "*.class")
-cd apk/dex && zip -q ../unsigned.apk classes.dex && cd ../..
-$BT/zipalign -f 4 apk/unsigned.apk apk/aligned.apk
-keytool -genkeypair -keystore apk/key.jks -alias clock -keyalg RSA -keysize 2048 -validity 10000 -storepass clockos -keypass clockos -dname "CN=Clock OS" >/dev/null 2>&1
-$BT/apksigner sign --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --ks apk/key.jks --ks-pass pass:clockos --key-pass pass:clockos --out out/ClockOS.apk apk/aligned.apk
-$BT/apksigner verify --verbose out/ClockOS.apk
-$BT/aapt dump badging out/ClockOS.apk | head -3
-ls -lh out
+  boot.setBackground
