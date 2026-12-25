@@ -1,0 +1,3 @@
+name: ClockOS-APK
+on: [push, workflow_dispatch]
+jobs: {apk: {runs-on: ubuntu-latest, steps: [{uses: actions/checkout@v4}, {run: "bash build-apk.sh"}, {uses: actions/upload-artifact@v4, with: {name: ClockOS-APK, path: "out/ClockOS.apk"}}]}}
