@@ -5,7 +5,7 @@ sudo apt-get install -y -qq imagemagick aapt default-jdk zip >/dev/null
 mkdir -p out apk/res/drawable apk/src/com/clockos/launcher apk/gen apk/classes apk/dex
 convert clock-logo-c.png -resize 512x512 apk/res/drawable/logo.png
 cat > apk/AndroidManifest.xml <<'XML'
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.clockos.launcher">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.clockos.launcher" android:versionCode="1" android:versionName="1.0">
 <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="33"/>
 <application android:label="Clock OS" android:icon="@drawable/logo" android:theme="@android:style/Theme.Material.NoActionBar">
 <activity android:name=".MainActivity" android:exported="true">
@@ -31,7 +31,7 @@ BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
 AJ=$(ls $ANDROID_HOME/platforms/android-*/android.jar | sort -V | tail -1)
 echo "build-tools: $BT android.jar: $AJ"
 $BT/aapt2 compile --dir apk/res -o apk/res.zip
-$BT/aapt2 link -o apk/unsigned.apk -I $AJ --manifest apk/AndroidManifest.xml apk/res.zip --java apk/gen
+$BT/aapt2 link --version-code 1 --version-name 1.0 -o apk/unsigned.apk -I $AJ --manifest apk/AndroidManifest.xml apk/res.zip --java apk/gen
 javac -source 8 -target 8 -cp $AJ -d apk/classes $(find apk/gen apk/src -name "*.java")
 $BT/d8 --min-api 21 --lib $AJ --output apk/dex $(find apk/classes -name "*.class")
 cd apk/dex && zip -q ../unsigned.apk classes.dex && cd ../..
