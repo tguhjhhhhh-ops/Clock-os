@@ -6,7 +6,7 @@ mkdir -p out apk/res/drawable apk/src/com/clockos/launcher apk/gen apk/classes a
 convert clock-logo-c.png -resize 512x512 apk/res/drawable/logo.png
 cat > apk/AndroidManifest.xml <<'XML'
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.clockos.launcher">
-<uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/>
+<uses-sdk android:minSdkVersion="21" android:targetSdkVersion="33"/>
 <application android:label="Clock OS" android:icon="@drawable/logo" android:theme="@android:style/Theme.Material.NoActionBar">
 <activity android:name=".MainActivity" android:exported="true">
 <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/><category android:name="android.intent.category.HOME"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
@@ -32,10 +32,12 @@ AJ=$(ls $ANDROID_HOME/platforms/android-*/android.jar | sort -V | tail -1)
 echo "build-tools: $BT android.jar: $AJ"
 $BT/aapt2 compile --dir apk/res -o apk/res.zip
 $BT/aapt2 link -o apk/unsigned.apk -I $AJ --manifest apk/AndroidManifest.xml apk/res.zip --java apk/gen
-javac -cp $AJ -d apk/classes $(find apk/gen apk/src -name "*.java")
-$BT/d8 --lib $AJ --output apk/dex $(find apk/classes -name "*.class")
+javac -source 8 -target 8 -cp $AJ -d apk/classes $(find apk/gen apk/src -name "*.java")
+$BT/d8 --min-api 21 --lib $AJ --output apk/dex $(find apk/classes -name "*.class")
 cd apk/dex && zip -q ../unsigned.apk classes.dex && cd ../..
 $BT/zipalign -f 4 apk/unsigned.apk apk/aligned.apk
 keytool -genkeypair -keystore apk/key.jks -alias clock -keyalg RSA -keysize 2048 -validity 10000 -storepass clockos -keypass clockos -dname "CN=Clock OS" >/dev/null 2>&1
-$BT/apksigner sign --ks apk/key.jks --ks-pass pass:clockos --key-pass pass:clockos --out out/ClockOS.apk apk/aligned.apk
+$BT/apksigner sign --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --ks apk/key.jks --ks-pass pass:clockos --key-pass pass:clockos --out out/ClockOS.apk apk/aligned.apk
+$BT/apksigner verify --verbose out/ClockOS.apk
+aapt dump badging out/ClockOS.apk | head -5
 ls -lh out
