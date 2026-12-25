@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 sudo apt-get update -qq
-sudo apt-get install -y -qq p7zip-full squashfs-tools xorriso qemu-system-x86 imagemagick erofs-utils >/dev/null
+sudo apt-get install -y -qq p7zip-full squashfs-tools xorriso qemu-system-x86 imagemagick erofs-utils netpbm >/dev/null
 mkdir -p work iso out shots
 cd work
 wget -q -O bliss.iso "https://downloads.sourceforge.net/project/blissos-x86/Official/BlissOS16/Gapps/Generic/Bliss-v16.9.7-x86_64-OFFICIAL-gapps-20241011.iso"
@@ -32,9 +32,15 @@ MAPS=()
 while IFS= read -r f; do MAPS+=(-map "$f" "/${f#iso/}"); done < <(find iso -name "*.cfg")
 xorriso -indev work/bliss.iso -outdev out/ClockOS.iso "${MAPS[@]}" -map "$SYS" "/$(basename $SYS)" -boot_image any replay
 ls -lh out
-qemu-system-x86_64 -enable-kvm -m 4096 -smp 2 -cdrom out/ClockOS.iso -boot d -display none -monitor unix:/tmp/mon,server,nowait &
-sleep 20
+ls -l /dev/kvm || echo "no kvm"
+sudo chmod 666 /dev/kvm || true
+qemu-system-x86_64 -enable-kvm -m 4096 -smp 2 -vga std -cdrom out/ClockOS.iso -boot d -display none -monitor unix:/tmp/mon,server,nowait > qemu.log 2>&1 &
+echo "qemu pid $!"
+sleep 25
+ps aux | grep qemu | grep -v grep || true
+cat qemu.log || true
 echo "sendkey ret" | socat - UNIX-CONNECT:/tmp/mon || true
-for i in 1 2 3; do sleep 60; echo "screendump shots/shot$i.ppm" | socat - UNIX-CONNECT:/tmp/mon || true; convert shots/shot$i.ppm shots/shot$i.png || true; done
+for i in 1 2 3 4; do sleep 60; echo "screendump shots/shot$i.ppm" | socat - UNIX-CONNECT:/tmp/mon || true; ls -lh shots; pnmtopng shots/shot$i.ppm > shots/shot$i.png || convert shots/shot$i.ppm shots/shot$i.png || true; ls -lh shots; done
+cat qemu.log || true
 cp shots/*.png out/ || true
 ls -lh out
