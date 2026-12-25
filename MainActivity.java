@@ -1,5 +1,5 @@
 package com.clockos.launcher;
-import android.app.*; import android.content.*; import android.content.pm.*; import android.graphics.*; import android.graphics.drawable.GradientDrawable; import android.net.Uri; import android.os.*; import android.provider.Settings; import android.text.*; import android.view.*; import android.widget.*;
+import android.app.*; import android.content.*; import android.content.pm.*; import android.graphics.*; import android.graphics.drawable.*; import android.net.Uri; import android.os.*; import android.provider.Settings; import android.text.*; import android.view.*; import android.widget.*;
 import java.util.*;
 public class MainActivity extends Activity {
  FrameLayout root; LinearLayout boot, lock, drawer; GridLayout drawerGrid; TextView battery;
@@ -13,34 +13,60 @@ public class MainActivity extends Activity {
   Collections.sort(apps,(a,b)->a.loadLabel(getPackageManager()).toString().compareToIgnoreCase(b.loadLabel(getPackageManager()).toString()));
   return apps;
  }
+ ResolveInfo findApp(String name){
+  for(ResolveInfo a:allApps()) if(a.loadLabel(getPackageManager()).toString().toLowerCase().contains(name.toLowerCase())) return a;
+  return null;
+ }
  void launch(ResolveInfo a){
   Intent i=new Intent(Intent.ACTION_MAIN); i.addCategory(Intent.CATEGORY_LAUNCHER);
   i.setComponent(new ComponentName(a.activityInfo.packageName,a.activityInfo.name));
   i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(i);
  }
  void openApp(String name){
-  for(ResolveInfo a:allApps()) if(a.loadLabel(getPackageManager()).toString().toLowerCase().contains(name.toLowerCase())){ launch(a); return; }
-  Toast.makeText(this,name+" not found",Toast.LENGTH_SHORT).show();
+  ResolveInfo a=findApp(name); if(a!=null) launch(a);
+  else Toast.makeText(this,name+" not found",Toast.LENGTH_SHORT).show();
  }
  void openIntent(Intent i,String name){ try{ i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(i); }catch(Exception e){ Toast.makeText(this,name,Toast.LENGTH_SHORT).show(); } }
- Button icon(String symbol,String label,View.OnClickListener click){
-  Button b=new Button(this); b.setText(symbol+"\n"+label); b.setTextSize(13); b.setTextColor(Color.WHITE);
-  b.setBackground(bg(Color.argb(80,255,255,255),36)); b.setAllCaps(false);
-  GridLayout.LayoutParams p=new GridLayout.LayoutParams(); p.width=0; p.height=250;
-  p.columnSpec=GridLayout.spec(GridLayout.UNDEFINED,1f); p.setMargins(12,12,12,12); b.setLayoutParams(p);
-  b.setOnClickListener(click); return b;
+ LinearLayout cell(View.OnClickListener click){
+  LinearLayout box=new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setGravity(Gravity.CENTER);
+  GridLayout.LayoutParams p=new GridLayout.LayoutParams(); p.width=0; p.height=280;
+  p.columnSpec=GridLayout.spec(GridLayout.UNDEFINED,1f); p.setMargins(8,14,8,14); box.setLayoutParams(p);
+  box.setOnClickListener(click); return box;
+ }
+ TextView label(String s){
+  TextView t=new TextView(this); t.setText(s); t.setTextSize(14); t.setTextColor(Color.WHITE);
+  t.setGravity(Gravity.CENTER); t.setMaxLines(1); t.setEllipsize(TextUtils.TruncateAt.END);
+  t.setShadowLayer(6,0,2,Color.BLACK); t.setPadding(4,14,4,0); return t;
+ }
+ LinearLayout appCell(ResolveInfo a){
+  LinearLayout box=cell(v->launch(a));
+  ImageView img=new ImageView(this); img.setImageDrawable(a.loadIcon(getPackageManager()));
+  img.setLayoutParams(new LinearLayout.LayoutParams(150,150)); box.addView(img);
+  box.addView(label(a.loadLabel(getPackageManager()).toString())); return box;
+ }
+ LinearLayout realIcon(String search,String name,View.OnClickListener click){
+  LinearLayout box=cell(click); ResolveInfo a=findApp(search);
+  ImageView img=new ImageView(this);
+  if(a!=null) img.setImageDrawable(a.loadIcon(getPackageManager()));
+  img.setLayoutParams(new LinearLayout.LayoutParams(150,150)); box.addView(img);
+  box.addView(label(name)); return box;
+ }
+ LinearLayout customIcon(String symbol,String name,int color,View.OnClickListener click){
+  LinearLayout box=cell(click);
+  TextView icon=new TextView(this); icon.setText(symbol); icon.setTextSize(44);
+  icon.setTextColor(Color.WHITE); icon.setGravity(Gravity.CENTER); icon.setBackground(bg(color,42));
+  icon.setLayoutParams(new LinearLayout.LayoutParams(150,150)); box.addView(icon);
+  box.addView(label(name)); return box;
  }
  void fillDrawer(String filter){
   drawerGrid.removeAllViews();
   for(ResolveInfo a:allApps()){
-   String label=a.loadLabel(getPackageManager()).toString();
-   if(!filter.isEmpty() && !label.toLowerCase().contains(filter.toLowerCase())) continue;
-   Button b=new Button(this); b.setText(label); b.setTextSize(12); b.setTextColor(Color.WHITE); b.setAllCaps(false);
-   b.setBackground(bg(Color.argb(70,255,255,255),30));
-   GridLayout.LayoutParams p=new GridLayout.LayoutParams(); p.width=0; p.height=210;
-   p.columnSpec=GridLayout.spec(GridLayout.UNDEFINED,1f); p.setMargins(10,10,10,10); b.setLayoutParams(p);
-   b.setOnClickListener(v->{ drawer.setVisibility(View.GONE); launch(a); });
-   drawerGrid.addView(b);
+   String name=a.loadLabel(getPackageManager()).toString();
+   if(!filter.isEmpty() && !name.toLowerCase().contains(filter.toLowerCase())) continue;
+   LinearLayout box=cell(v->{ drawer.setVisibility(View.GONE); launch(a); });
+   ImageView img=new ImageView(this); img.setImageDrawable(a.loadIcon(getPackageManager()));
+   img.setLayoutParams(new LinearLayout.LayoutParams(150,150)); box.addView(img);
+   box.addView(label(name)); drawerGrid.addView(box);
   }
  }
  void powerMenu(){
@@ -49,10 +75,24 @@ public class MainActivity extends Activity {
     if(w==0) showBoot(); else if(w==1) fadeIn(lock);
    }).show();
  }
+ LinearLayout dockIcon(String search,String symbol,int color,View.OnClickListener click){
+  LinearLayout box=new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setGravity(Gravity.CENTER);
+  box.setLayoutParams(new LinearLayout.LayoutParams(0,170,1f)); box.setOnClickListener(click);
+  ResolveInfo a=search==null?null:findApp(search);
+  if(a!=null){
+   ImageView img=new ImageView(this); img.setImageDrawable(a.loadIcon(getPackageManager()));
+   img.setLayoutParams(new LinearLayout.LayoutParams(140,140)); box.addView(img);
+  } else {
+   TextView icon=new TextView(this); icon.setText(symbol); icon.setTextSize(40);
+   icon.setTextColor(Color.WHITE); icon.setGravity(Gravity.CENTER); icon.setBackground(bg(color,40));
+   icon.setLayoutParams(new LinearLayout.LayoutParams(140,140)); box.addView(icon);
+  }
+  return box;
+ }
  protected void onCreate(Bundle s){ super.onCreate(s);
   root=new FrameLayout(this);
   GradientDrawable wallpaper=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-   new int[]{Color.rgb(24,10,40),Color.rgb(8,8,18),Color.BLACK});
+   new int[]{Color.rgb(52,24,84),Color.rgb(18,12,40),Color.BLACK});
   ScrollView scroll=new ScrollView(this); scroll.setBackground(wallpaper);
   LinearLayout l=new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); l.setPadding(36,36,36,36);
   LinearLayout status=new LinearLayout(this); status.setOrientation(LinearLayout.HORIZONTAL);
@@ -66,14 +106,14 @@ public class MainActivity extends Activity {
    int scale=bat.getIntExtra(BatteryManager.EXTRA_SCALE,100);
    battery.setText("Battery "+(level*100/scale)+"%"); }
   TextClock clock=new TextClock(this); clock.setFormat24Hour("HH:mm"); clock.setFormat12Hour("h:mm");
-  clock.setTextSize(96); clock.setTextColor(Color.rgb(240,225,255)); clock.setGravity(Gravity.CENTER);
-  clock.setPadding(0,50,0,0); l.addView(clock);
+  clock.setTextSize(96); clock.setTextColor(Color.WHITE); clock.setGravity(Gravity.CENTER);
+  clock.setShadowLayer(10,0,4,Color.BLACK); clock.setPadding(0,44,0,0); l.addView(clock);
   TextClock date=new TextClock(this); date.setFormat24Hour("EEEE, d MMMM"); date.setFormat12Hour("EEEE, d MMMM");
-  date.setTextSize(19); date.setTextColor(Color.LTGRAY); date.setGravity(Gravity.CENTER); l.addView(date);
+  date.setTextSize(19); date.setTextColor(Color.rgb(220,205,255)); date.setGravity(Gravity.CENTER); l.addView(date);
   TextView name=new TextView(this); name.setText("Clock OS 2.0"); name.setTextSize(15);
-  name.setTextColor(Color.GRAY); name.setGravity(Gravity.CENTER); name.setPadding(0,8,0,36); l.addView(name);
+  name.setTextColor(Color.LTGRAY); name.setGravity(Gravity.CENTER); name.setPadding(0,8,0,30); l.addView(name);
   EditText search=new EditText(this); search.setHint("Search apps"); search.setTextColor(Color.WHITE);
-  search.setHintTextColor(Color.GRAY); search.setBackground(bg(Color.argb(80,255,255,255),60));
+  search.setHintTextColor(Color.LTGRAY); search.setBackground(bg(Color.argb(70,0,0,0),60));
   search.setPadding(40,24,40,24); search.setSingleLine(true);
   search.addTextChangedListener(new TextWatcher(){
    public void beforeTextChanged(CharSequence a,int b,int c,int d){}
@@ -82,41 +122,39 @@ public class MainActivity extends Activity {
    public void afterTextChanged(Editable a){}
   });
   l.addView(search);
-  GridLayout grid=new GridLayout(this); grid.setColumnCount(4); grid.setPadding(0,30,0,0);
-  grid.addView(icon("N","Nova",v->openApp("NOVA Browser")));
-  grid.addView(icon("◉","Nabdh",v->openApp("Nabdh")));
-  grid.addView(icon("C","Store",v->Toast.makeText(this,"Clock Store  .fdod / .mdod",Toast.LENGTH_SHORT).show()));
-  grid.addView(icon("⚙","Settings",v->openIntent(new Intent(Settings.ACTION_SETTINGS),"Settings")));
-  grid.addView(icon("▦","All Apps",v->{ fillDrawer(""); fadeIn(drawer); }));
-  grid.addView(icon("▣","Files",v->openApp("Files")));
-  grid.addView(icon("◍","Gallery",v->openIntent(new Intent(Intent.ACTION_VIEW).setType("image/*"),"Gallery")));
-  grid.addView(icon("⏻","Power",v->powerMenu()));
+  GridLayout grid=new GridLayout(this); grid.setColumnCount(4); grid.setPadding(0,26,0,0);
+  grid.addView(realIcon("NOVA Browser","Nova",v->openApp("NOVA Browser")));
+  grid.addView(customIcon("◉","Nabdh",Color.rgb(0,170,120),v->openApp("Nabdh")));
+  grid.addView(customIcon("C","Store",Color.rgb(150,90,220),v->Toast.makeText(this,"Clock Store  .fdod / .mdod",Toast.LENGTH_SHORT).show()));
+  grid.addView(customIcon("⏻","Power",Color.rgb(210,60,60),v->powerMenu()));
+  String[] skip={"nova","clock os","phone","messages","camera"};
+  int shown=0;
+  for(ResolveInfo a:allApps()){
+   if(shown>=16) break;
+   String appName=a.loadLabel(getPackageManager()).toString().toLowerCase();
+   boolean bad=false;
+   for(String s2:skip) if(appName.contains(s2)) bad=true;
+   if(bad) continue;
+   grid.addView(appCell(a)); shown++;
+  }
+  grid.addView(customIcon("▦","All Apps",Color.rgb(220,140,0),v->{ fillDrawer(""); fadeIn(drawer); }));
   l.addView(grid);
   LinearLayout dock=new LinearLayout(this); dock.setOrientation(LinearLayout.HORIZONTAL);
-  dock.setBackground(bg(Color.argb(90,255,255,255),50)); dock.setPadding(16,16,16,16);
-  LinearLayout.LayoutParams dp=new LinearLayout.LayoutParams(-1,-2); dp.setMargins(0,36,0,0); dock.setLayoutParams(dp);
-  String[][] dockApps={{"☎","Phone"},{"N","Nova"},{"✉","Messages"},{"◍","Camera"}};
-  for(String[] da:dockApps){
-   Button b=new Button(this); b.setText(da[0]+"\n"+da[1]); b.setTextSize(12); b.setTextColor(Color.WHITE);
-   b.setBackgroundColor(Color.TRANSPARENT); b.setAllCaps(false);
-   b.setLayoutParams(new LinearLayout.LayoutParams(0,190,1f));
-   b.setOnClickListener(v->{
-    if(da[1].equals("Phone")) openIntent(new Intent(Intent.ACTION_DIAL),"Phone");
-    else if(da[1].equals("Nova")) openApp("NOVA Browser");
-    else if(da[1].equals("Messages")) openIntent(new Intent(Intent.ACTION_VIEW,Uri.parse("sms:")),"Messages");
-    else openIntent(new Intent("android.media.action.IMAGE_CAPTURE"),"Camera");
-   });
-   dock.addView(b);
-  }
+  dock.setBackground(bg(Color.argb(110,40,40,50),56)); dock.setPadding(18,18,18,18);
+  LinearLayout.LayoutParams dp=new LinearLayout.LayoutParams(-1,-2); dp.setMargins(0,34,0,0); dock.setLayoutParams(dp);
+  dock.addView(dockIcon("Phone","☎",Color.rgb(0,180,90),v->openIntent(new Intent(Intent.ACTION_DIAL),"Phone")));
+  dock.addView(dockIcon("NOVA Browser","N",Color.rgb(0,150,200),v->openApp("NOVA Browser")));
+  dock.addView(dockIcon("Messages","✉",Color.rgb(70,120,240),v->openIntent(new Intent(Intent.ACTION_VIEW,Uri.parse("sms:")),"Messages")));
+  dock.addView(dockIcon("Camera","◍",Color.rgb(120,120,140),v->openIntent(new Intent("android.media.action.IMAGE_CAPTURE"),"Camera")));
   l.addView(dock);
   scroll.addView(l); root.addView(scroll);
   drawer=new LinearLayout(this); drawer.setOrientation(LinearLayout.VERTICAL);
-  drawer.setBackgroundColor(Color.argb(245,12,8,24)); drawer.setPadding(30,50,30,30); drawer.setVisibility(View.GONE);
+  drawer.setBackgroundColor(Color.argb(248,16,12,34)); drawer.setPadding(30,50,30,30); drawer.setVisibility(View.GONE);
   TextView dt=new TextView(this); dt.setText("All Apps"); dt.setTextSize(26); dt.setTextColor(Color.WHITE); drawer.addView(dt);
   ScrollView ds=new ScrollView(this); drawerGrid=new GridLayout(this); drawerGrid.setColumnCount(4);
   ds.addView(drawerGrid); drawer.addView(ds);
   Button close=new Button(this); close.setText("Close"); close.setTextColor(Color.WHITE);
-  close.setBackground(bg(Color.argb(90,255,255,255),40));
+  close.setBackground(bg(Color.argb(80,255,255,255),40)); close.setBackgroundTintList(null);
   close.setOnClickListener(v->fadeOut(drawer)); drawer.addView(close);
   root.addView(drawer,new FrameLayout.LayoutParams(-1,-1));
   lock=new LinearLayout(this); lock.setOrientation(LinearLayout.VERTICAL); lock.setGravity(Gravity.CENTER);
