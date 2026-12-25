@@ -1,5 +1,3 @@
 name: ClockOS
 on: [push, workflow_dispatch]
-jobs: {build: {runs-on: ubuntu-latest, steps: [{uses: actions/checkout@v4}, {run: "sudo apt-get update -qq && sudo apt-get install -y -qq socat zip && bash build.sh"}, {uses: actions/upload-artifact@v4, if: always(), with: {name: ClockOS-Preview, path: "out/*.png"}}, {uses: actions/upload-artifact@v4, if: always(), with: {name: ClockOS-Files, path: "out/ClockOS.iso
-out/ClockOS.img
-out/Nova.apk"}}]}}
+jobs: {build: {runs-on: ubuntu-latest, steps: [{uses: actions/checkout@v4}, {run: "sudo apt-get update -qq && sudo apt-get install -y -qq socat zip && bash build.sh"}, {uses: actions/upload-artifact@v4, if: always(), with: {name: ClockOS-Preview, path: "out/*.png"}}, {uses: actions/upload-artifact@v4, if: always(), with: {name: ClockOS-Files, path: "out/*"}}]}}
