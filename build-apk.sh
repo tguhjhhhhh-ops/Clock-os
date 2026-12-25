@@ -7,7 +7,7 @@ mkdir -p out apk/res/drawable apk/src/com/clockos/launcher apk/gen apk/classes a
 convert clock-logo-c.png -resize 512x512 apk/res/drawable/logo.png
 cat > apk/AndroidManifest.xml <<'XML'
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.clockos.launcher" android:versionCode="4" android:versionName="2.0">
-<uses-sdk android:minSdkVersion="21" android:targetSdkVersion="34"/>
+<uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/>
 <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent></queries>
 <application android:label="Clock OS" android:icon="@drawable/logo" android:theme="@android:style/Theme.Material.NoActionBar">
 <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:stateNotNeeded="true">
@@ -163,8 +163,8 @@ BT=$ANDROID_HOME/build-tools/34.0.0
 AJ=$ANDROID_HOME/platforms/android-34/android.jar
 $BT/aapt2 compile --dir apk/res -o apk/res.zip
 $BT/aapt2 link --version-code 4 --version-name 2.0 -o apk/unsigned.apk -I $AJ --manifest apk/AndroidManifest.xml apk/res.zip --java apk/gen
-javac -source 8 -target 8 -cp $AJ -d apk/classes $(find apk/gen apk/src -name "*.java")
-$BT/d8 --min-api 21 --lib $AJ --output apk/dex $(find apk/classes -name "*.class")
+javac --release 8 -cp $AJ -d apk/classes $(find apk/gen apk/src -name "*.java")
+$BT/d8 --min-api 26 --no-desugaring --lib $AJ --output apk/dex $(find apk/classes -name "*.class")
 cd apk/dex && zip -q ../unsigned.apk classes.dex && cd ../..
 $BT/zipalign -f 4 apk/unsigned.apk apk/aligned.apk
 keytool -genkeypair -keystore apk/key.jks -alias clock -keyalg RSA -keysize 2048 -validity 10000 -storepass clockos -keypass clockos -dname "CN=Clock OS" >/dev/null 2>&1
