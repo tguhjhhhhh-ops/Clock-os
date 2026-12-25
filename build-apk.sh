@@ -2,7 +2,7 @@
 set -e
 sudo apt-get update -qq
 sudo apt-get install -y -qq imagemagick default-jdk zip >/dev/null
-yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-34" "build-tools;34.0.0" >/dev/null
+yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-34" "build-tools;34.0.0" "build-tools;30.0.3" >/dev/null
 mkdir -p out apk/res/drawable apk/src/com/clockos/launcher apk/gen apk/classes apk/dex
 convert clock-logo-c.png -resize 512x512 apk/res/drawable/logo.png
 cat > apk/AndroidManifest.xml <<'XML'
@@ -164,7 +164,7 @@ AJ=$ANDROID_HOME/platforms/android-34/android.jar
 $BT/aapt2 compile --dir apk/res -o apk/res.zip
 $BT/aapt2 link --version-code 4 --version-name 2.0 -o apk/unsigned.apk -I $AJ --manifest apk/AndroidManifest.xml apk/res.zip --java apk/gen
 javac --release 8 -cp $AJ -d apk/classes $(find apk/gen apk/src -name "*.java")
-$BT/d8 --min-api 26 --no-desugaring --lib $AJ --output apk/dex $(find apk/classes -name "*.class")
+$ANDROID_HOME/build-tools/30.0.3/d8 --min-api 26 --lib $AJ --output apk/dex $(find apk/classes -name "*.class")
 cd apk/dex && zip -q ../unsigned.apk classes.dex && cd ../..
 $BT/zipalign -f 4 apk/unsigned.apk apk/aligned.apk
 keytool -genkeypair -keystore apk/key.jks -alias clock -keyalg RSA -keysize 2048 -validity 10000 -storepass clockos -keypass clockos -dname "CN=Clock OS" >/dev/null 2>&1
