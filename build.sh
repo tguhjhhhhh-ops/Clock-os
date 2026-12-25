@@ -24,6 +24,10 @@ cd bootanim && zip -0 -r ../bootanimation.zip desc.txt part0 >/dev/null && cd ..
 sudo mkdir -p $ROOT/system/media
 sudo cp bootanimation.zip $ROOT/system/media/bootanimation.zip
 sudo cp clock-logo-c.png $ROOT/system/media/clock-logo-c.png
+# الغاء شاشة الاعداد حتى يفتح سطح المكتب مباشرة
+sudo find $ROOT -name "build.prop" -exec sh -c 'echo "ro.setupwizard.mode=DISABLED" >> "$1"; echo "ro.com.google.gmsversion=" >> "$1"' _ {} \; || true
+sudo ls $ROOT/system/priv-app | grep -i setup || true
+sudo rm -rf $ROOT/system/priv-app/SetupWizard $ROOT/system/priv-app/Provision $ROOT/system/app/Provision || true
 sync
 if [ "$ROOT" = "mnt" ]; then sudo umount mnt; fi
 if echo "$SYS" | grep -q "sfs"; then rm "$SYS"; mksquashfs sysroot "$SYS" -comp xz -noappend >/dev/null; elif echo "$SYS" | grep -q "efs"; then rm "$SYS"; mkfs.erofs -z lz4hc "$SYS" sysroot; fi
@@ -34,11 +38,8 @@ xorriso -indev work/bliss.iso -outdev out/ClockOS.iso "${MAPS[@]}" -map "$SYS" "
 ls -lh out
 sudo chmod 666 /dev/kvm || true
 qemu-system-x86_64 -enable-kvm -cpu host -machine q35 -m 6144 -smp 4 -vga virtio -device virtio-tablet-pci -usb -device usb-kbd -cdrom out/ClockOS.iso -boot d -display none -monitor unix:/tmp/mon,server,nowait > qemu.log 2>&1 &
-echo "qemu pid $!"
 sleep 25
-cat qemu.log || true
 echo "sendkey ret" | socat - UNIX-CONNECT:/tmp/mon || true
-for i in 1 2 3 4 5 6 7 8; do sleep 60; echo "screendump shots/shot$i.ppm" | socat - UNIX-CONNECT:/tmp/mon || true; pnmtopng shots/shot$i.ppm > shots/shot$i.png || convert shots/shot$i.ppm shots/shot$i.png || true; ls -lh shots; done
-cat qemu.log || true
+for i in 1 2 3 4 5 6; do sleep 45; echo "screendump shots/shot$i.ppm" | socat - UNIX-CONNECT:/tmp/mon || true; pnmtopng shots/shot$i.ppm > shots/shot$i.png || true; ls -lh shots; done
 cp shots/*.png out/ || true
 ls -lh out
