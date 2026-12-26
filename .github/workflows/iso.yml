@@ -6,7 +6,10 @@ jobs:
     steps:
       - name: Download ISO
         run: |
-          wget --user-agent="Mozilla/5.0" -O clockos.iso "https://downloads.sourceforge.net/project/blissos-dev/Official/bleeding_edge/Bliss-v16.9.7-x86_64-OFFICIAL-gapps-20240820.iso?viasf=1"
+          for m in netix master phoenixnap deac-riga; do
+            echo "Trying $m"
+            wget --user-agent="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36" -O clockos.iso "https://$m.dl.sourceforge.net/project/blissos-dev/Official/bleeding_edge/Bliss-v16.9.7-x86_64-OFFICIAL-gapps-20240820.iso" && break
+          done
           ls -lh clockos.iso
           test $(stat -c%s clockos.iso) -gt 1000000000
       - name: Upload ISO
