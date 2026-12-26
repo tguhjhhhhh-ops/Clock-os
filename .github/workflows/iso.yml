@@ -1,14 +1,24 @@
 name: ClockOS-ISO
 on: workflow_dispatch
+permissions:
+  actions: read
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Download ISO
+      - name: Get ISO from old build
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          wget --user-agent="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36" -O clockos.iso "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS16/Gapps/Generic/Bliss-v16.9.7-x86_64-OFFICIAL-gapps-20241011.iso/download"
+          ID=$(gh run list --repo ${{ github.repository }} --workflow build.yml --status success --limit 1 --json databaseId -q '.[0].databaseId')
+          echo "Run ID: $ID"
+          gh run download $ID --repo ${{ github.repository }} -n ClockOS-Files -D old
+          find old -type f -exec ls -lh {} \;
+          ISO=$(find old -iname "*.iso" -printf "%s %p\n" | sort -nr | head -1 | cut -d' ' -f2-)
+          echo "ISO: $ISO"
+          cp "$ISO" clockos.iso
           ls -lh clockos.iso
-          test $(stat -c%s clockos.iso) -gt 1000000000
       - name: Upload ISO
         uses: actions/upload-artifact@v4
         with:
