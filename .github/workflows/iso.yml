@@ -1,0 +1,14 @@
+name: ClockOS-ISO
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download ISO
+        run: curl -L -o clockos.iso "https://sourceforge.net/projects/blissos-dev/files/Official/bleeding_edge/Bliss-v16.9.7-x86_64-OFFICIAL-gapps-20240820.iso/download"
+      - name: Upload ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: ClockOS-ISO
+          path: clockos.iso
+          compression-level: 0
