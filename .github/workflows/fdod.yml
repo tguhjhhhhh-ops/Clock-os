@@ -1,6 +1,8 @@
 name: Make FDOD
 on:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   pack:
     runs-on: ubuntu-latest
@@ -20,7 +22,10 @@ jobs:
           print("nova.fdod done")
           PY
           ls -lh nova.fdod
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Nova-FDOD
-          path: nova.fdod
+      - name: Save fdod to repo
+        run: |
+          git config user.name "Clock OS"
+          git config user.email "clockos@users.noreply.github.com"
+          git add nova.fdod
+          git commit -m "Add nova.fdod" || echo "no change"
+          git push
