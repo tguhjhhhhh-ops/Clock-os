@@ -5,7 +5,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Download ISO
-        run: curl -L -o clockos.iso "https://sourceforge.net/projects/blissos-dev/files/Official/bleeding_edge/Bliss-v16.9.7-x86_64-OFFICIAL-gapps-20240820.iso/download"
+        run: |
+          wget --user-agent="Mozilla/5.0" -O clockos.iso "https://downloads.sourceforge.net/project/blissos-dev/Official/bleeding_edge/Bliss-v16.9.7-x86_64-OFFICIAL-gapps-20240820.iso?viasf=1"
+          ls -lh clockos.iso
+          test $(stat -c%s clockos.iso) -gt 1000000000
       - name: Upload ISO
         uses: actions/upload-artifact@v4
         with:
