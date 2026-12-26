@@ -1,0 +1,26 @@
+name: Make FDOD
+on:
+  workflow_dispatch:
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pack Nova into fdod
+        run: |
+          python3 - << 'PY'
+          import zipfile, json, glob
+          apks = glob.glob("*.apk")
+          print("APK files:", apks)
+          nova = [a for a in apks if "app-release" in a][0]
+          meta = {"name": "Nova Browser", "package": "com.nova.browser", "version": "1.0", "system": "Clock OS", "format": "fdod"}
+          with zipfile.ZipFile("nova.fdod", "w", zipfile.ZIP_DEFLATED) as z:
+              z.writestr("meta.json", json.dumps(meta))
+              z.write(nova, "app.apk")
+          print("nova.fdod done")
+          PY
+          ls -lh nova.fdod
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Nova-FDOD
+          path: nova.fdod
