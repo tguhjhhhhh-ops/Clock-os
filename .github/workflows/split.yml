@@ -1,0 +1,47 @@
+name: Split ClockOS ISO
+on:
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  split:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download ClockOS-ISO artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ID=$(gh api "repos/${{ github.repository }}/actions/artifacts?per_page=100" --jq '[.artifacts[] | select(.name=="ClockOS-ISO" and .expired==false)][0].id')
+          echo "Artifact ID: $ID"
+          gh api "repos/${{ github.repository }}/actions/artifacts/$ID/zip" > iso.zip
+          unzip -o iso.zip
+          ISO=$(find . -name "*.iso" | head -1)
+          echo "ISO: $ISO"
+          ls -lh "$ISO"
+          split -b 450M -d "$ISO" clockos.iso.part-
+          ls -lh clockos.iso.part-*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part-00
+          path: clockos.iso.part-00
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part-01
+          path: clockos.iso.part-01
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part-02
+          path: clockos.iso.part-02
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part-03
+          path: clockos.iso.part-03
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part-04
+          path: clockos.iso.part-04
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part-05
+          path: clockos.iso.part-05
