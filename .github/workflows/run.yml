@@ -10,7 +10,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq qemu-system-x86 novnc websockify unzip
+          sudo apt-get install -y -qq qemu-system-x86 novnc websockify unzip libegl1 libgl1-mesa-dri
           sudo chmod 666 /dev/kvm
           ID=$(gh api repos/${{ github.repository }}/actions/artifacts --jq '.artifacts[]|select(.name=="ClockOS-ISO" and .expired==false)|.id' | head -1)
           gh api repos/${{ github.repository }}/actions/artifacts/$ID/zip > iso.zip
@@ -19,7 +19,7 @@ jobs:
           echo "ISO=$ISO"
           gh release download --repo cloudflare/cloudflared --pattern cloudflared-linux-amd64 --output cloudflared --clobber
           chmod +x cloudflared
-          qemu-system-x86_64 -enable-kvm -cpu host -machine q35 -m 6144 -smp 4 -cdrom "$ISO" -boot d -vga vmware -device usb-ehci -device usb-tablet -display vnc=:0 &
+          qemu-system-x86_64 -enable-kvm -cpu host -machine q35 -m 6144 -smp 4 -cdrom "$ISO" -boot d -vga none -device virtio-vga-gl -device usb-ehci -device usb-tablet -display vnc=:0,gl=on &
           websockify --web=/usr/share/novnc 8006 localhost:5900 &
           sleep 5
           ./cloudflared tunnel --url http://localhost:8006 > tunnel.log 2>&1 &
