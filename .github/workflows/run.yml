@@ -1,0 +1,28 @@
+name: run
+on: workflow_dispatch
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: run clockos
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 novnc websockify unzip
+          ID=$(gh api repos/${{ github.repository }}/actions/artifacts --jq '.artifacts[]|select(.name=="ClockOS-ISO" and .expired==false)|.id' | head -1)
+          gh api repos/${{ github.repository }}/actions/artifacts/$ID/zip > iso.zip
+          unzip -o iso.zip
+          ISO=$(find . -name '*.iso' | head -1)
+          echo "ISO=$ISO"
+          curl -L https://github.[STRIPPED 75 bytes] -o cloudflared
+          chmod +x cloudflared
+          qemu-system-x86_64 -m 6144 -smp 2 -cdrom "$ISO" -boot d -vga std -display vnc=:0 -cpu qemu64 &
+          websockify --web=/usr/share/novnc 8006 localhost:5900 &
+          sleep 5
+          ./cloudflared tunnel --url http://localhost:8006 > tunnel.log 2>&1 &
+          sleep 10
+          grep -o 'https://[^ ]*trycloudflare.com' tunnel.log | head -1
+          echo "OPEN LINK ABOVE THEN ADD /vnc.html"
+          sleep 1800
