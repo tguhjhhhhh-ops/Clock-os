@@ -16,7 +16,7 @@ jobs:
           unzip -o iso.zip
           ISO=$(find . -name '*.iso' | head -1)
           echo "ISO=$ISO"
-          curl -L https://github.[STRIPPED 75 bytes] -o cloudflared
+          gh release download --repo cloudflare/cloudflared --pattern cloudflared-linux-amd64 --output cloudflared --clobber
           chmod +x cloudflared
           qemu-system-x86_64 -m 6144 -smp 2 -cdrom "$ISO" -boot d -vga std -display vnc=:0 -cpu qemu64 &
           websockify --web=/usr/share/novnc 8006 localhost:5900 &
