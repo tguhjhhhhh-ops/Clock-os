@@ -7,7 +7,7 @@ on:
       - ".github/workflows/iso.yml"
       - "build.sh"
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -16,34 +16,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build ISO
         run: bash build.sh
-      - name: Split ISO
+      - name: Split and upload to Release
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           split -d -a 3 -b 650M out/ClockOS.iso out/ClockOS.iso.
           ls -lh out
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Part1
-          path: out/ClockOS.iso.000
-          compression-level: 0
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Part2
-          path: out/ClockOS.iso.001
-          compression-level: 0
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Part3
-          path: out/ClockOS.iso.002
-          compression-level: 0
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Part4
-          path: out/ClockOS.iso.003
-          compression-level: 0
-          if-no-files-found: ignore
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Part5
-          path: out/ClockOS.iso.004
-          compression-level: 0
-          if-no-files-found: ignore
+          gh release delete parts-latest -y --cleanup-tag || true
+          gh release create parts-latest out/ClockOS.iso.0* --title "ClockOS Parts" --notes "Download all parts then join in Termux"
