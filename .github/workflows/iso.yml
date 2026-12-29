@@ -20,9 +20,30 @@ jobs:
         run: |
           split -d -a 3 -b 650M out/ClockOS.iso out/ClockOS.iso.
           ls -lh out
-      - name: Upload parts
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: ClockOS-Parts
-          path: out/ClockOS.iso.0*
+          name: Part1
+          path: out/ClockOS.iso.000
           compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Part2
+          path: out/ClockOS.iso.001
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Part3
+          path: out/ClockOS.iso.002
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Part4
+          path: out/ClockOS.iso.003
+          compression-level: 0
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Part5
+          path: out/ClockOS.iso.004
+          compression-level: 0
+          if-no-files-found: ignore
