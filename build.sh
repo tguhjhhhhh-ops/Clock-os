@@ -1,22 +1,36 @@
 #!/bin/bash
-set -e
+set -ex
 sudo apt-get update -qq
-sudo apt-get install -y -qq p7zip-full squashfs-tools xorriso qemu-system-x86 imagemagick erofs-utils aapt zip
+sudo apt-get install -y -qq p7zip-full squashfs-tools xorriso imagemagick erofs-utils aapt zip
 mkdir -p work iso out sysroot mnt
 cd work
 wget -q -O bliss.iso "https://downloads.sourceforge.net/project/blissos-x86/Official/BlissOS16/Gapps/Generic/Bliss-v16.9.7-x86_64-OFFICIAL-gapps-20241011.iso"
 cd ..
+ls -lh *.apk
 7z x -y -oiso work/bliss.iso >/dev/null
 find iso -name "*.cfg" -exec sed -i 's/Bliss OS/Clock OS/g; s/BlissOS/ClockOS/g' {} +
 SYS=$(ls iso/system.efs iso/system.sfs iso/system.img 2>/dev/null | head -1)
+echo "SYS=$SYS"
 if echo "$SYS" | grep -q sfs; then unsquashfs -d sysroot "$SYS" >/dev/null; else sudo mount -o loop "$SYS" mnt; sudo cp -a mnt/. sysroot/; sudo umount mnt; fi
 ROOT=sysroot
 if [ -f sysroot/system.img ]; then sudo mount -o loop sysroot/system.img mnt; ROOT=mnt; fi
-addapp(){ F=$(ls $1 2>/dev/null | head -1); if [ -n "$F" ]; then echo "add $2 : $F"; sudo mkdir -p $ROOT/system/app/$2; sudo cp "$F" $ROOT/system/app/$2/$2.apk; sudo chmod 644 $ROOT/system/app/$2/$2.apk; fi; }
+ls $ROOT/system/app | head -30
+addapp(){
+  F=$(ls $1 2>/dev/null | head -1)
+  if [ -z "$F" ]; then echo "MISSING APP $2 pattern $1"; ls -lh *.apk; exit 1; fi
+  echo "ADDAPP $2 from $F"
+  aapt dump badging "$F" | head -5 || true
+  sudo mkdir -p $ROOT/system/app/$2
+  sudo cp "$F" $ROOT/system/app/$2/$2.apk
+  sudo chmod 755 $ROOT/system/app/$2
+  sudo chmod 644 $ROOT/system/app/$2/$2.apk
+  ls -lh $ROOT/system/app/$2/
+}
 addapp "app-release*.apk" Nova
 addapp "F-Droid.apk" FDroid
 addapp "*15*.apk" Moraslti
 addapp "uptodown*.apk" WinTop
+ls -lh $ROOT/system/app/FDroid $ROOT/system/app/Moraslti $ROOT/system/app/WinTop
 WALL=$(ls file_*.png file_*.jpg file_*.jpeg 2>/dev/null | head -1)
 echo "wallpaper: $WALL"
 sudo mkdir -p $ROOT/system/media
@@ -72,9 +86,12 @@ $BT/apksigner sign --ks apk/key.jks --ks-pass pass:clockos --key-pass pass:clock
 sudo mkdir -p $ROOT/system/app/ClockLauncher
 sudo cp out/ClockOS.apk $ROOT/system/app/ClockLauncher/ClockLauncher.apk
 sudo chmod 644 $ROOT/system/app/ClockLauncher/ClockLauncher.apk
+ls $ROOT/system/app
 sync
 if [ "$ROOT" = "mnt" ]; then sudo umount mnt; fi
-if echo "$SYS" | grep -q sfs; then rm "$SYS"; mksquashfs sysroot "$SYS" -comp xz -noappend >/dev/null; elif echo "$SYS" | grep -q efs; then sudo mkfs.erofs -zlz4hc "$SYS.new" sysroot >/dev/null; mv "$SYS.new" "$SYS"; fi
+ls -lh sysroot
+if echo "$SYS" | grep -q sfs; then rm "$SYS"; mksquashfs sysroot "$SYS" -comp xz -noappend >/dev/null; elif echo "$SYS" | grep -q efs; then sudo mkfs.erofs -zlz4hc "$SYS.new" sysroot; mv "$SYS.new" "$SYS"; fi
+ls -lh "$SYS"
 MAPS=()
 while IFS= read -r f; do MAPS+=(-map "$f" "/${f#iso/}"); done < <(find iso -name "*.cfg")
 xorriso -indev work/bliss.iso -outdev out/ClockOS.iso "${MAPS[@]}" -map "$SYS" "/$(basename $SYS)" -boot_image any replay
