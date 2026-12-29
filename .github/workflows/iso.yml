@@ -16,9 +16,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build ISO
         run: bash build.sh
-      - name: Upload ISO
+      - name: Split ISO
+        run: |
+          split -d -a 3 -b 650M out/ClockOS.iso out/ClockOS.iso.
+          ls -lh out
+      - name: Upload parts
         uses: actions/upload-artifact@v4
         with:
-          name: ClockOS-ISO
-          path: out/ClockOS.iso
+          name: ClockOS-Parts
+          path: out/ClockOS.iso.0*
           compression-level: 0
