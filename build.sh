@@ -1,98 +1,113 @@
 #!/bin/bash
 set -ex
-sudo apt-get update -qq
-sudo apt-get install -y -qq p7zip-full squashfs-tools xorriso imagemagick erofs-utils aapt zip
-mkdir -p work iso out sysroot mnt
+sudo apt-get update
+sudo apt-get install -y p7zip-full squashfs-tools xorriso imagemagick zip unzip curl python3
+mkdir -p work out
 cd work
-wget -q -O bliss.iso "https://downloads.sourceforge.net/project/blissos-x86/Official/BlissOS16/Gapps/Generic/Bliss-v16.9.7-x86_64-OFFICIAL-gapps-20241011.iso"
-cd ..
-ls -lh *.apk
-7z x -y -oiso work/bliss.iso >/dev/null
-find iso -name "*.cfg" -exec sed -i 's/Bliss OS/Clock OS/g; s/BlissOS/ClockOS/g' {} +
-SYS=$(ls iso/system.efs iso/system.sfs iso/system.img 2>/dev/null | head -1)
-echo "SYS=$SYS"
-if echo "$SYS" | grep -q sfs; then unsquashfs -d sysroot "$SYS" >/dev/null; else sudo mount -o loop "$SYS" mnt; sudo cp -a mnt/. sysroot/; sudo umount mnt; fi
-ROOT=sysroot
-if [ -f sysroot/system.img ]; then sudo mount -o loop sysroot/system.img mnt; ROOT=mnt; fi
-ls $ROOT/system/app | head -30
-addapp(){
-  F=$(ls $1 2>/dev/null | head -1)
-  if [ -z "$F" ]; then echo "MISSING APP $2 pattern $1"; ls -lh *.apk; exit 1; fi
-  echo "ADDAPP $2 from $F"
-  aapt dump badging "$F" | head -5 || true
-  sudo mkdir -p $ROOT/system/app/$2
-  sudo cp "$F" $ROOT/system/app/$2/$2.apk
-  sudo chmod 755 $ROOT/system/app/$2
-  sudo chmod 644 $ROOT/system/app/$2/$2.apk
-  ls -lh $ROOT/system/app/$2/
+curl -L -o bliss.iso "https://sourceforge.net/projects/blissos-dev/files/Official/bleeding_edge/Bliss-v16.9.7-x86_64-OFFICIAL-gapps-20240820.iso/download"
+mkdir -p iso && 7z x -y bliss.iso -oiso >/dev/null
+ls -lh iso
+
+# صور الإقلاع: المربعة شعار، والعريضة الاسم
+LOGO=""; OWNER=""
+for f in ../Meta_AI*.png ../Meta_AI*.jpg ../boot-logo.png ../owner.png; do
+  [ -f "$f" ] || continue
+  W=$(identify -format "%w" "$f"); H=$(identify -format "%h" "$f")
+  if [ "$W" -gt "$H" ]; then OWNER="$f"; else LOGO="$f"; fi
+done
+echo "LOGO=$LOGO OWNER=$OWNER"
+
+# قائمة الإقلاع: خلفية سودة وبدون Bliss
+find iso -name "*.cfg" -exec sed -i 's/Bliss OS/Clock OS/g; s/BlissOS/Clock OS/g; s/Bliss/Clock OS/g' {} +
+find iso -name "*.cfg" -exec sed -i 's|\(linux.*\)|\1 quiet loglevel=0|' {} +
+for p in $(find iso -iname "*.png" | grep -i -E "grub|theme|background|splash"); do
+  convert -size 1920x1080 xc:black "$p" || true
+done
+
+# حذف كتابات Bliss من بداية الإقلاع
+if [ -f iso/initrd.img ]; then
+  mkdir -p initrd && cd initrd
+  zcat ../iso/initrd.img | cpio -idmv || true
+  grep -rl -i "bliss" . 2>/dev/null | while read f; do
+    sed -i '/[Bb]liss/d' "$f" || true
+  done
+  find . | cpio -o -H newc | gzip > ../iso/initrd.img
+  cd ..
+fi
+
+# فك النظام
+unsquashfs -d sfs iso/system.sfs
+mkdir -p sys
+sudo mount -o loop sfs/system.img sys
+S=sys/system
+[ -d "$S" ] || S=sys
+ls "$S"
+
+# حذف الواجهات الثانية وAbout Bliss
+sudo find "$S" -iname "*taskbar*" -o -iname "*smartdock*" -o -iname "*smart-dock*" -o -iname "*aboutbliss*" -o -iname "*blissify*" | while read f; do
+  echo "REMOVE $f"; sudo rm -rf "$f"
+done
+sudo find "$S/app" "$S/priv-app" -maxdepth 1 -iname "Launcher3*" -exec rm -rf {} + 2>/dev/null || true
+
+# اسم النظام والملكية
+for p in $(sudo find "$S" -name "build.prop"); do
+  sudo sed -i 's/Bliss OS/Clock OS/g; s/BlissOS/Clock OS/g' "$p" || true
+  echo "ro.clockos.owner=Abdulrahman Ibrahim" | sudo tee -a "$p" >/dev/null
+  echo "ro.clockos.made=Made in Iraq" | sudo tee -a "$p" >/dev/null
+done
+
+# إضافة التطبيقات
+addapp() {
+  src=$(ls $1 2>/dev/null | head -1)
+  if [ -n "$src" ]; then
+    echo "ADDAPP $2 $src"
+    sudo mkdir -p "$S/app/$2"
+    sudo cp "$src" "$S/app/$2/$2.apk"
+    sudo chmod 644 "$S/app/$2/$2.apk"
+  else
+    echo "MISSING $2"
+  fi
 }
-addapp "app-release*.apk" Nova
-addapp "F-Droid.apk" FDroid
-addapp "*15*.apk" Moraslti
-addapp "uptodown*.apk" WinTop
-ls -lh $ROOT/system/app/FDroid $ROOT/system/app/Moraslti $ROOT/system/app/WinTop
-WALL=$(ls file_*.png file_*.jpg file_*.jpeg 2>/dev/null | head -1)
-echo "wallpaper: $WALL"
-sudo mkdir -p $ROOT/system/media
-if [ -n "$WALL" ]; then convert "$WALL" -resize 1920x1080^ -gravity center -extent 1920x1080 wallpaper.jpg; sudo cp wallpaper.jpg $ROOT/system/media/wallpaper.jpg; sudo find $ROOT -name "default_wallpaper*" -exec cp wallpaper.jpg {} \; 2>/dev/null || true; else cp clock-logo-c.png wallpaper.jpg; fi
-mkdir -p bootanim/part0
-convert clock-logo-c.png -resize 800x800 bootanim/part0/frame.png
-printf "800 800 10\np 0 0 part0\n" > bootanim/desc.txt
-cd bootanim && zip -0 -r ../bootanimation.zip desc.txt part0 >/dev/null && cd ..
-sudo cp bootanimation.zip $ROOT/system/media/bootanimation.zip
-sudo cp clock-logo-c.png $ROOT/system/media/clock-logo-c.png
-sudo find $ROOT -name "build.prop" -exec sh -c 'echo "ro.setupwizard.mode=DISABLED" >> "$1"' _ {} \;
-sudo rm -rf $ROOT/system/priv-app/SetupWizard $ROOT/system/priv-app/Provision $ROOT/system/app/Provision
-mkdir -p apk/res/drawable-nodpi apk/src/com/clockos/launcher apk/gen apk/classes apk/dex
-convert clock-logo-c.png -resize 512x512 apk/res/drawable-nodpi/logo.png
-convert wallpaper.jpg -resize 1280x720 apk/res/drawable-nodpi/wallpaper.jpg
-cat > apk/AndroidManifest.xml <<'XML'
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.clockos.launcher">
-<uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/>
-<application android:label="Clock OS" android:icon="@drawable/logo" android:theme="@android:style/Theme.Material.NoActionBar">
-<activity android:name=".MainActivity" android:exported="true" android:screenOrientation="landscape">
-<intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/><category android:name="android.intent.category.HOME"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
-</activity></application></manifest>
-XML
-cat > apk/src/com/clockos/launcher/MainActivity.java <<'JAVA'
-package com.clockos.launcher;
-import android.app.Activity;
-import android.graphics.Color;
-import android.os.Bundle;
-import android.view.Gravity;
-import android.widget.*;
-public class MainActivity extends Activity {
- protected void onCreate(Bundle s){ super.onCreate(s);
-  FrameLayout f=new FrameLayout(this);
-  ImageView bg=new ImageView(this); bg.setImageResource(R.drawable.wallpaper); bg.setScaleType(ImageView.ScaleType.CENTER_CROP);
-  f.addView(bg,new FrameLayout.LayoutParams(-1,-1));
-  LinearLayout l=new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); l.setGravity(Gravity.CENTER);
-  TextClock tc=new TextClock(this); tc.setFormat12Hour("h:mm"); tc.setFormat24Hour("H:mm"); tc.setTextSize(90); tc.setTextColor(Color.WHITE); tc.setGravity(Gravity.CENTER); l.addView(tc);
-  TextView tv=new TextView(this); tv.setText("Clock OS"); tv.setTextSize(28); tv.setTextColor(Color.WHITE); tv.setGravity(Gravity.CENTER); l.addView(tv);
-  f.addView(l,new FrameLayout.LayoutParams(-1,-1));
-  setContentView(f); }
-}
-JAVA
-BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
-AJ=$(ls $ANDROID_HOME/platforms/android-*/android.jar | sort -V | tail -1)
-$BT/aapt2 compile --dir apk/res -o apk/res.zip
-$BT/aapt2 link -o apk/unsigned.apk -I $AJ --manifest apk/AndroidManifest.xml apk/res.zip --java apk/gen
-javac -cp $AJ -d apk/classes $(find apk/gen apk/src -name "*.java")
-$BT/d8 --lib $AJ --output apk/dex $(find apk/classes -name "*.class")
-cd apk/dex && zip -q ../unsigned.apk classes.dex && cd ../..
-$BT/zipalign -f 4 apk/unsigned.apk apk/aligned.apk
-keytool -genkeypair -keystore apk/key.jks -alias clock -keyalg RSA -keysize 2048 -validity 10000 -storepass clockos -keypass clockos -dname "CN=Clock OS" >/dev/null 2>&1 || true
-$BT/apksigner sign --ks apk/key.jks --ks-pass pass:clockos --key-pass pass:clockos --out out/ClockOS.apk apk/aligned.apk
-sudo mkdir -p $ROOT/system/app/ClockLauncher
-sudo cp out/ClockOS.apk $ROOT/system/app/ClockLauncher/ClockLauncher.apk
-sudo chmod 644 $ROOT/system/app/ClockLauncher/ClockLauncher.apk
-ls $ROOT/system/app
-sync
-if [ "$ROOT" = "mnt" ]; then sudo umount mnt; fi
-ls -lh sysroot
-if echo "$SYS" | grep -q sfs; then rm "$SYS"; mksquashfs sysroot "$SYS" -comp xz -noappend >/dev/null; elif echo "$SYS" | grep -q efs; then sudo mkfs.erofs -zlz4hc "$SYS.new" sysroot; mv "$SYS.new" "$SYS"; fi
-ls -lh "$SYS"
-MAPS=()
-while IFS= read -r f; do MAPS+=(-map "$f" "/${f#iso/}"); done < <(find iso -name "*.cfg")
-xorriso -indev work/bliss.iso -outdev out/ClockOS.iso "${MAPS[@]}" -map "$SYS" "/$(basename $SYS)" -boot_image any replay
-ls -lh out
+addapp "../F-Droid.apk" FDroid
+addapp "../uptodown*.apk" WinTop
+addapp "../app-release*.apk" Nova
+addapp "../*15*.apk" Moraslti
+
+# برنامج Word البديل
+CODE=$(curl -s https://f-droid.org/api/v1/packages/org.documentfoundation.libreoffice | python3 -c "import sys,json;print(json.load(sys.stdin)['suggestedVersionCode'])" || true)
+if [ -n "$CODE" ]; then
+  curl -L -o office.apk "https://f-droid.org/repo/org.documentfoundation.libreoffice_$CODE.apk" || true
+  if [ -s office.apk ]; then
+    sudo mkdir -p "$S/app/Office"
+    sudo cp office.apk "$S/app/Office/Office.apk"
+  fi
+fi
+
+# شاشتا الإقلاع
+mkdir -p bootanim/part0 bootanim/part1
+convert "$LOGO" -resize 900x900 -background black -gravity center -extent 1920x1080 bootanim/part0/frame.png
+for i in $(seq -w 1 30); do cp bootanim/part0/frame.png bootanim/part0/frame$i.png; done
+convert "$OWNER" -resize 1920x1080 -background black -gravity center -extent 1920x1080 bootanim/part1/frame.png
+printf "1920 1080 10\np 1 0 part0\np 0 0 part1\n" > bootanim/desc.txt
+(cd bootanim && zip -0 -r ../bootanimation.zip desc.txt part0 part1 >/dev/null)
+sudo mkdir -p "$S/media"
+sudo cp bootanimation.zip "$S/media/bootanimation.zip"
+
+# خلفية النظام والقفل نفسها
+WALL=$(ls ../clock-logo-c.png 2>/dev/null | head -1)
+if [ -n "$WALL" ]; then
+  convert "$WALL" -resize 1920x1080 -background black -gravity center -extent 1920x1080 wallpaper.jpg
+  sudo cp wallpaper.jpg "$S/media/wallpaper.jpg" || true
+  FW=$(sudo find "$S" -name "framework-res.apk" | head -1)
+  if [ -n "$FW" ]; then
+    mkdir -p fw/res/drawable-nodpi
+    cp wallpaper.jpg fw/res/drawable-nodpi/default_wallpaper.jpg
+    (cd fw && zip -r "$OLDPWD/$FW" res >/dev/null) || true
+  fi
+fi
+
+sudo umount sys
+mksquashfs sfs iso/system.sfs -noappend -comp gzip
+xorriso -as mkisofs -o ../out/ClockOS.iso -b boot/grub/i386-pc/eltorito.img -c boot/boot.cat -no-emul-boot -boot-load-size 4 -boot-info-table --grub2-boot-info --grub2-mbr iso/boot/grub/i386-pc/boot_hybrid.img -eltorito-alt-boot -e boot/grub/efi.img -no-emul-boot -isohybrid-gpt-basdat -V "ClockOS" iso || \
+xorriso -as mkisofs -o ../out/ClockOS.iso -V "ClockOS" iso
+ls -lh ../out
