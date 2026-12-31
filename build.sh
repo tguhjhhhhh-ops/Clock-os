@@ -4,14 +4,10 @@ sudo apt-get update
 sudo apt-get install -y p7zip-full squashfs-tools xorriso imagemagick zip unzip curl python3
 mkdir -p work out
 cd work
-F="Bliss-v16.9.7-x86_64-OFFICIAL-gapps-20241011.iso"
-for U in \
-"https://master.dl.sourceforge.net/project/blissos-x86/Official/BlissOS16/Gapps/Generic/$F?viasf=1" \
-"https://phoenixnap.dl.sourceforge.net/project/blissos-x86/Official/BlissOS16/Gapps/Generic/$F?viasf=1" \
-"https://files.aeronook.eu/Tech/ISOs/$F" ; do
-  echo "TRY $U"
-  curl -L --fail -A "Mozilla/5.0" -o bliss.iso "$U" && break || true
+for i in 000 001 002 003 004; do
+  curl -L --fail -o part.$i "https://github.com/tguhjhhhhh-ops/Clock-os/releases/download/parts-latest/ClockOS.iso.$i" || true
 done
+cat part.0* > bliss.iso
 ls -lh bliss.iso
 mkdir -p iso && 7z x -y bliss.iso -oiso >/dev/null
 ls -lh iso
