@@ -1,7 +1,7 @@
 #!/bin/bash
 set -ex
 sudo apt-get update
-sudo apt-get install -y p7zip-full squashfs-tools xorriso imagemagick zip unzip curl python3
+sudo apt-get install -y p7zip-full squashfs-tools xorriso imagemagick zip unzip curl python3 file
 mkdir -p work out
 cd work
 for i in 000 001 002 003 004; do
@@ -10,8 +10,7 @@ done
 cat part.0* > bliss.iso
 ls -lh bliss.iso
 mkdir -p iso && 7z x -y bliss.iso -oiso >/dev/null
-find iso -maxdepth 3 -type f | head -50
-ls -lhR iso | head -100
+find iso -type f -exec ls -lh {} \; | sort -k5 -h | tail -20
 
 LOGO=""; OWNER=""
 for f in ../Meta_AI*.png ../Meta_AI*.jpg ../boot-logo.png ../owner.png; do
@@ -39,16 +38,29 @@ if [ -n "$INITRD" ]; then
   cd ..
 fi
 
-SYSFS=$(find iso -name "*.sfs" | head -1)
-echo "SYSFS=$SYSFS"
-unsquashfs -d sfs "$SYSFS"
-ls -lh sfs
+SYS=$(find iso -type f -printf "%s %p\n" | sort -nr | head -1 | cut -d' ' -f2-)
+echo "SYS=$SYS"
+file "$SYS"
 mkdir -p sys
-if [ -f sfs/system.img ]; then
-  sudo mount -o loop sfs/system.img sys
+MODE=""
+if file "$SYS" | grep -qi squashfs; then
+  MODE=sfs
+  unsquashfs -d sfs "$SYS"
+  ls -lh sfs
+  if [ -f sfs/system.img ]; then
+    truncate -s +600M sfs/system.img || true
+    resize2fs sfs/system.img || true
+    sudo mount -o loop sfs/system.img sys
+  else
+    sudo mount --bind sfs sys
+  fi
 else
-  sudo mount --bind sfs sys
+  MODE=img
+  truncate -s +600M "$SYS" || true
+  resize2fs "$SYS" || true
+  sudo mount -o loop "$SYS" sys
 fi
+ls sys
 S=sys/system
 [ -d "$S" ] || S=sys
 ls "$S"
@@ -111,7 +123,9 @@ if [ -n "$WALL" ]; then
 fi
 
 sudo umount sys
-mksquashfs sfs "$SYSFS" -noappend -comp gzip
+if [ "$MODE" = "sfs" ]; then
+  mksquashfs sfs "$SYS" -noappend -comp gzip
+fi
 xorriso -as mkisofs -o ../out/ClockOS.iso -b boot/grub/i386-pc/eltorito.img -c boot/boot.cat -no-emul-boot -boot-load-size 4 -boot-info-table --grub2-boot-info --grub2-mbr iso/boot/grub/i386-pc/boot_hybrid.img -eltorito-alt-boot -e boot/grub/efi.img -no-emul-boot -isohybrid-gpt-basdat -V "ClockOS" iso || \
 xorriso -as mkisofs -o ../out/ClockOS.iso -V "ClockOS" iso
 ls -lh ../out
