@@ -4,11 +4,11 @@ sudo apt-get update
 sudo apt-get install -y p7zip-full squashfs-tools xorriso imagemagick zip unzip curl python3
 mkdir -p work out
 cd work
-curl -L -o bliss.iso "https://sourceforge.net/projects/blissos-dev/files/Official/bleeding_edge/Bliss-v16.9.7-x86_64-OFFICIAL-gapps-20240820.iso/download"
+curl -L --fail -A "Mozilla/5.0" -o bliss.iso "https://downloads.sourceforge.net/project/blissos-dev/Official/bleeding_edge/Bliss-v16.9.7-x86_64-OFFICIAL-gapps-20241011.iso"
+ls -lh bliss.iso
 mkdir -p iso && 7z x -y bliss.iso -oiso >/dev/null
 ls -lh iso
 
-# صور الإقلاع: المربعة شعار، والعريضة الاسم
 LOGO=""; OWNER=""
 for f in ../Meta_AI*.png ../Meta_AI*.jpg ../boot-logo.png ../owner.png; do
   [ -f "$f" ] || continue
@@ -17,14 +17,12 @@ for f in ../Meta_AI*.png ../Meta_AI*.jpg ../boot-logo.png ../owner.png; do
 done
 echo "LOGO=$LOGO OWNER=$OWNER"
 
-# قائمة الإقلاع: خلفية سودة وبدون Bliss
 find iso -name "*.cfg" -exec sed -i 's/Bliss OS/Clock OS/g; s/BlissOS/Clock OS/g; s/Bliss/Clock OS/g' {} +
 find iso -name "*.cfg" -exec sed -i 's|\(linux.*\)|\1 quiet loglevel=0|' {} +
 for p in $(find iso -iname "*.png" | grep -i -E "grub|theme|background|splash"); do
   convert -size 1920x1080 xc:black "$p" || true
 done
 
-# حذف كتابات Bliss من بداية الإقلاع
 if [ -f iso/initrd.img ]; then
   mkdir -p initrd && cd initrd
   zcat ../iso/initrd.img | cpio -idmv || true
@@ -35,7 +33,6 @@ if [ -f iso/initrd.img ]; then
   cd ..
 fi
 
-# فك النظام
 unsquashfs -d sfs iso/system.sfs
 mkdir -p sys
 sudo mount -o loop sfs/system.img sys
@@ -43,20 +40,17 @@ S=sys/system
 [ -d "$S" ] || S=sys
 ls "$S"
 
-# حذف الواجهات الثانية وAbout Bliss
 sudo find "$S" -iname "*taskbar*" -o -iname "*smartdock*" -o -iname "*smart-dock*" -o -iname "*aboutbliss*" -o -iname "*blissify*" | while read f; do
   echo "REMOVE $f"; sudo rm -rf "$f"
 done
 sudo find "$S/app" "$S/priv-app" -maxdepth 1 -iname "Launcher3*" -exec rm -rf {} + 2>/dev/null || true
 
-# اسم النظام والملكية
 for p in $(sudo find "$S" -name "build.prop"); do
   sudo sed -i 's/Bliss OS/Clock OS/g; s/BlissOS/Clock OS/g' "$p" || true
   echo "ro.clockos.owner=Abdulrahman Ibrahim" | sudo tee -a "$p" >/dev/null
   echo "ro.clockos.made=Made in Iraq" | sudo tee -a "$p" >/dev/null
 done
 
-# إضافة التطبيقات
 addapp() {
   src=$(ls $1 2>/dev/null | head -1)
   if [ -n "$src" ]; then
@@ -73,7 +67,6 @@ addapp "../uptodown*.apk" WinTop
 addapp "../app-release*.apk" Nova
 addapp "../*15*.apk" Moraslti
 
-# برنامج Word البديل
 CODE=$(curl -s https://f-droid.org/api/v1/packages/org.documentfoundation.libreoffice | python3 -c "import sys,json;print(json.load(sys.stdin)['suggestedVersionCode'])" || true)
 if [ -n "$CODE" ]; then
   curl -L -o office.apk "https://f-droid.org/repo/org.documentfoundation.libreoffice_$CODE.apk" || true
@@ -83,7 +76,6 @@ if [ -n "$CODE" ]; then
   fi
 fi
 
-# شاشتا الإقلاع
 mkdir -p bootanim/part0 bootanim/part1
 convert "$LOGO" -resize 900x900 -background black -gravity center -extent 1920x1080 bootanim/part0/frame.png
 for i in $(seq -w 1 30); do cp bootanim/part0/frame.png bootanim/part0/frame$i.png; done
@@ -93,7 +85,6 @@ printf "1920 1080 10\np 1 0 part0\np 0 0 part1\n" > bootanim/desc.txt
 sudo mkdir -p "$S/media"
 sudo cp bootanimation.zip "$S/media/bootanimation.zip"
 
-# خلفية النظام والقفل نفسها
 WALL=$(ls ../clock-logo-c.png 2>/dev/null | head -1)
 if [ -n "$WALL" ]; then
   convert "$WALL" -resize 1920x1080 -background black -gravity center -extent 1920x1080 wallpaper.jpg
