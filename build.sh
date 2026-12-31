@@ -5,11 +5,10 @@ sudo apt-get install -y p7zip-full squashfs-tools xorriso imagemagick zip unzip 
 ls -lh ..
 mkdir -p work out
 cd work
-for i in 0 1 2 3 4; do
-  curl -L --fail -o part.$i "https://github.com/tguhjhhhhh-ops/Clock-os/releases/download/parts-latest/ClockOS.iso$i" || true
-done
-cat part.* > bliss.iso
+curl -L --fail -o bliss.iso "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS16/Gapps/Generic/Bliss-v16.9.7-x86_64-OFFICIAL-gapps-20241011.iso/download"
 ls -lh bliss.iso
+SIZE=$(stat -c%s bliss.iso)
+if [ "$SIZE" -lt 2000000000 ]; then echo "BASE TOO SMALL $SIZE"; exit 1; fi
 mkdir -p iso && 7z x -y bliss.iso -oiso >/dev/null
 ls -lh iso
 find iso -iname "*.efi" -o -iname "efi.img" -o -iname "eltorito*"
@@ -58,6 +57,7 @@ ls sys
 S=sys/system
 [ -d "$S" ] || S=sys
 ls "$S"
+if [ ! -d "$S/app" ]; then echo "SYSTEM NOT MOUNTED"; exit 1; fi
 
 sudo find "$S" -iname "*taskbar*" -o -iname "*smartdock*" -o -iname "*smart-dock*" -o -iname "*aboutbliss*" -o -iname "*blissify*" | while read f; do
   echo "remove $f"; sudo rm -rf "$f"
@@ -120,3 +120,5 @@ mv new.efs iso/system.efs
 ls -lh iso/system.efs
 xorriso -indev bliss.iso -outdev ../out/ClockOS.iso -boot_image any replay -overwrite on -map iso / -volid "ClockOS" -commit
 ls -lh ../out
+OUTSIZE=$(stat -c%s ../out/ClockOS.iso)
+if [ "$OUTSIZE" -lt 2000000000 ]; then echo "OUTPUT TOO SMALL $OUTSIZE"; exit 1; fi
