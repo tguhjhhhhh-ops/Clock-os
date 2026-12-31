@@ -12,6 +12,7 @@ cat part.0* > bliss.iso
 ls -lh bliss.iso
 mkdir -p iso && 7z x -y bliss.iso -oiso >/dev/null
 ls -lh iso
+find iso -iname "*.efi" -o -iname "efi.img" -o -iname "eltorito*"
 
 LOGO=""; OWNER=""
 for f in ../*.png ../*.jpg ../*.jpeg ../*.webp; do
@@ -126,6 +127,5 @@ sudo umount sys
 mkfs.erofs -zlz4hc new.efs staging
 mv new.efs iso/system.efs
 ls -lh iso/system.efs
-xorriso -as mkisofs -o ../out/ClockOS.iso -b boot/grub/i386-pc/eltorito.img -c boot/boot.cat -no-emul-boot -boot-load-size 4 -boot-info-table --grub2-boot-info --grub2-mbr iso/boot/grub/i386-pc/boot_hybrid.img -eltorito-alt-boot -e boot/grub/efi.img -no-emul-boot -isohybrid-gpt-basdat -V "ClockOS" iso || \
-xorriso -as mkisofs -o ../out/ClockOS.iso -V "ClockOS" iso
+xorriso -indev bliss.iso -outdev ../out/ClockOS.iso -boot_image any replay -overwrite on -map iso / -volid "ClockOS" -commit
 ls -lh ../out
