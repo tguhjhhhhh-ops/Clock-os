@@ -4,7 +4,7 @@ sudo apt-get update
 sudo apt-get install -y p7zip-full squashfs-tools xorriso imagemagick zip unzip curl python3
 mkdir -p work out
 cd work
-curl -L --fail -A "Mozilla/5.0" -o bliss.iso "https://downloads.sourceforge.net/project/blissos-dev/Official/bleeding_edge/Bliss-v16.9.7-x86_64-OFFICIAL-gapps-20241011.iso"
+curl -L --fail -A "Mozilla/5.0" -o bliss.iso "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS16/Gapps/Generic/Bliss-v16.9.7-x86_64-OFFICIAL-gapps-20241011.iso/download"
 ls -lh bliss.iso
 mkdir -p iso && 7z x -y bliss.iso -oiso >/dev/null
 ls -lh iso
