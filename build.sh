@@ -1,7 +1,7 @@
 #!/bin/bash
 set -x
 sudo apt-get update
-sudo apt-get install -y p7zip-full squashfs-tools xorriso imagemagick zip unzip curl python3 file erofs-utils e2fsprogs
+sudo apt-get install -y p7zip-full squashfs-tools xorriso imagemagick zip unzip curl python3 file erofs-utils e2fsprogs aapt zipalign
 ls -lh ..
 mkdir -p work out
 cd work
@@ -11,7 +11,6 @@ SIZE=$(stat -c%s bliss.iso)
 if [ "$SIZE" -lt 2000000000 ]; then echo "BASE TOO SMALL $SIZE"; exit 1; fi
 mkdir -p iso && 7z x -y bliss.iso -oiso >/dev/null
 ls -lh iso
-find iso -iname "*.efi" -o -iname "efi.img" -o -iname "eltorito*"
 
 LOGO=""; OWNER=""
 for f in ../*.png ../*.jpg ../*.jpeg ../*.webp; do
@@ -25,22 +24,6 @@ done
 echo "LOGO=$LOGO OWNER=$OWNER"
 
 find iso -name "*.cfg" -exec sed -i 's/Bliss OS/Clock OS/g; s/BlissOS/Clock OS/g; s/Bliss/Clock OS/g' {} +
-find iso -name "*.cfg" -exec sed -i 's|\(linux.*\)|\1 quiet loglevel=0|' {} +
-for p in $(find iso -name "*.png" | grep -i -E "grub|theme|background|splash"); do
-  convert -size 1920x1080 xc:black "$p" || true
-done
-
-INITRD=$(find iso -name "initrd.img" | head -1)
-if [ -n "$INITRD" ]; then
-  INITRD=$(realpath "$INITRD")
-  mkdir -p initrd && cd initrd
-  zcat "$INITRD" | cpio -idmv || true
-  for f in $(grep -rl -i "bliss" . 2>/dev/null); do
-    sed -i '/[Bb]liss/d' "$f" || true
-  done
-  find . | cpio -o -H newc | gzip > "$INITRD"
-  cd ..
-fi
 
 mkdir -p efs sys staging
 sudo mount -o loop,ro iso/system.efs efs
@@ -58,11 +41,6 @@ S=sys/system
 [ -d "$S" ] || S=sys
 ls "$S"
 if [ ! -d "$S/app" ]; then echo "SYSTEM NOT MOUNTED"; exit 1; fi
-
-sudo find "$S" -iname "*taskbar*" -o -iname "*smartdock*" -o -iname "*smart-dock*" -o -iname "*aboutbliss*" -o -iname "*blissify*" | while read f; do
-  echo "remove $f"; sudo rm -rf "$f"
-done
-sudo find "$S/app" "$S/priv-app" -maxdepth 1 -iname "Launcher3*" -exec rm -rf {} + 2>/dev/null || true
 
 for p in $(sudo find "$S" -name "build.prop"); do
   sudo sed -i 's/Bliss OS/Clock OS/g; s/BlissOS/Clock OS/g' "$p" || true
@@ -86,33 +64,53 @@ addapp "../uptodown*.apk" WinTop
 addapp "../app-release*.apk" Nova
 addapp "../*15*.apk" Moraslti
 
+mkdir -p partner/res/xml
+X=0
+{
+echo '<favorites xmlns:launcher="http://schemas.android.com/apk/res-auto/com.android.launcher3">'
+for apk in ../F-Droid.apk ../uptodown*.apk ../app-release*.apk ../*15*.apk; do
+  [ -f "$apk" ] || continue
+  PKG=$(aapt dump badging "$apk" 2>/dev/null | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
+  ACT=$(aapt dump badging "$apk" 2>/dev/null | sed -n "s/^launchable-activity: name='\([^']*\)'.*/\1/p")
+  echo "desktop $apk $PKG $ACT"
+  if [ -n "$PKG" ] && [ -n "$ACT" ]; then
+    echo "  <favorite launcher:packageName=\"$PKG\" launcher:className=\"$ACT\" launcher:screen=\"0\" launcher:x=\"$X\" launcher:y=\"0\"/>"
+    X=$((X+1))
+  fi
+done
+echo '</favorites>'
+} > partner/res/xml/default_layout.xml
+cat partner/res/xml/default_layout.xml
+cat > partner/AndroidManifest.xml <<'EOF'
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.android.partnerbrowsercustomizations" android:versionCode="1" android:versionName="1.0">
+  <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="33"/>
+  <application android:label="ClockOS Partner" android:hasCode="false"/>
+</manifest>
+EOF
+aapt package -f -M partner/AndroidManifest.xml -S partner/res -F partner-unsigned.apk || true
+if [ -f partner-unsigned.apk ]; then
+  zipalign -f 4 partner-unsigned.apk partner.apk || cp partner-unsigned.apk partner.apk
+  sudo mkdir -p "$S/app/ClockOSPartner"
+  sudo cp partner.apk "$S/app/ClockOSPartner/ClockOSPartner.apk"
+  sudo chmod 644 "$S/app/ClockOSPartner/ClockOSPartner.apk"
+fi
+
 mkdir -p bootanim/part0 bootanim/part1
 if [ -n "$LOGO" ]; then
-  convert "$LOGO" -resize 900x900 -background black -gravity center -extent 1080x1920 bootanim/part0/frame.png
+  convert "$LOGO" -resize 900x900 -background black -gravity center -extent 1920x1080 bootanim/part0/frame.png
 else
-  convert -size 1080x1920 xc:black -fill white -gravity center -pointsize 120 -annotate 0 "Clock OS" bootanim/part0/frame.png
+  convert -size 1920x1080 xc:black -fill white -gravity center -pointsize 120 -annotate 0 "Clock OS" bootanim/part0/frame.png
 fi
 for i in $(seq -w 1 30); do cp bootanim/part0/frame.png bootanim/part0/frame$i.png; done
 if [ -n "$OWNER" ]; then
-  convert "$OWNER" -resize 1080x1920 -background black -gravity center -extent 1080x1920 bootanim/part1/frame.png
+  convert "$OWNER" -resize 1920x1080 -background black -gravity center -extent 1920x1080 bootanim/part1/frame.png
 else
-  convert -size 1080x1920 xc:black -fill white -gravity south -pointsize 80 -annotate 0 "Made in Iraq" bootanim/part1/frame.png
+  convert -size 1920x1080 xc:black -fill white -gravity center -pointsize 80 -annotate 0 "Made in Iraq" bootanim/part1/frame.png
 fi
 printf "1920 1080 10\np 1 0 part0\np 0 0 part1\n" > bootanim/desc.txt
 (cd bootanim && zip -0 -r ../bootanimation.zip desc.txt part0 part1 >/dev/null)
 sudo mkdir -p "$S/media"
 sudo cp bootanimation.zip "$S/media/bootanimation.zip"
-
-if [ -n "$LOGO" ]; then
-  convert "$LOGO" -resize 1080x1920 wallpaper.jpg
-  sudo cp wallpaper.jpg "$S/media/wallpaper.jpg" || true
-  FW=$(sudo find "$S" -name "framework-res.apk" | head -1)
-  if [ -n "$FW" ]; then
-    mkdir -p fw/res/drawable-nodpi
-    cp wallpaper.jpg fw/res/drawable-nodpi/default_wallpaper.jpg
-    (cd fw && zip -r "$OLDPWD/$FW" res >/dev/null)
-  fi
-fi
 
 sudo umount sys
 mkfs.erofs -zlz4hc new.efs staging
