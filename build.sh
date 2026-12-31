@@ -2,6 +2,7 @@
 set -ex
 sudo apt-get update
 sudo apt-get install -y p7zip-full squashfs-tools xorriso imagemagick zip unzip curl python3 file erofs-utils e2fsprogs
+ls -lh ..
 mkdir -p work out
 cd work
 for i in 000 001 002 003 004; do
@@ -13,10 +14,13 @@ mkdir -p iso && 7z x -y bliss.iso -oiso >/dev/null
 ls -lh iso
 
 LOGO=""; OWNER=""
-for f in ../Meta_AI*.png ../Meta_AI*.jpg ../boot-logo.png ../owner.png; do
+for f in ../*.png ../*.jpg ../*.jpeg ../*.webp; do
   [ -f "$f" ] || continue
-  W=$(identify -format "%w" "$f"); H=$(identify -format "%h" "$f")
-  if [ "$W" -gt "$H" ]; then OWNER="$f"; else LOGO="$f"; fi
+  W=$(identify -format "%w" "$f" 2>/dev/null || echo 0)
+  H=$(identify -format "%h" "$f" 2>/dev/null || echo 0)
+  echo "IMG $f ${W}x${H}"
+  [ "$W" -gt 0 ] || continue
+  if [ "$W" -gt $((H*13/10)) ]; then OWNER="$f"; else LOGO="$f"; fi
 done
 echo "LOGO=$LOGO OWNER=$OWNER"
 
@@ -91,17 +95,24 @@ if [ -n "$CODE" ]; then
 fi
 
 mkdir -p bootanim/part0 bootanim/part1
-convert "$LOGO" -resize 900x900 -background black -gravity center -extent 1920x1080 bootanim/part0/frame.png
+if [ -n "$LOGO" ]; then
+  convert "$LOGO" -resize 900x900 -background black -gravity center -extent 1920x1080 bootanim/part0/frame.png
+else
+  convert -size 1920x1080 xc:black -fill white -gravity center -pointsize 120 -annotate 0 "CLOCK OS" bootanim/part0/frame.png
+fi
 for i in $(seq -w 1 30); do cp bootanim/part0/frame.png bootanim/part0/frame$i.png; done
-convert "$OWNER" -resize 1920x1080 -background black -gravity center -extent 1920x1080 bootanim/part1/frame.png
+if [ -n "$OWNER" ]; then
+  convert "$OWNER" -resize 1920x1080 -background black -gravity center -extent 1920x1080 bootanim/part1/frame.png
+else
+  convert -size 1920x1080 xc:black -fill white -gravity center -pointsize 80 -annotate 0 "Made in Iraq" bootanim/part1/frame.png
+fi
 printf "1920 1080 10\np 1 0 part0\np 0 0 part1\n" > bootanim/desc.txt
 (cd bootanim && zip -0 -r ../bootanimation.zip desc.txt part0 part1 >/dev/null)
 sudo mkdir -p "$S/media"
 sudo cp bootanimation.zip "$S/media/bootanimation.zip"
 
-WALL=$(ls ../clock-logo-c.png 2>/dev/null | head -1)
-if [ -n "$WALL" ]; then
-  convert "$WALL" -resize 1920x1080 -background black -gravity center -extent 1920x1080 wallpaper.jpg
+if [ -n "$LOGO" ]; then
+  convert "$LOGO" -resize 1920x1080 -background black -gravity center -extent 1920x1080 wallpaper.jpg
   sudo cp wallpaper.jpg "$S/media/wallpaper.jpg" || true
   FW=$(sudo find "$S" -name "framework-res.apk" | head -1)
   if [ -n "$FW" ]; then
