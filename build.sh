@@ -15,6 +15,7 @@ ls -lh iso
 LOGO=""; OWNER=""
 for f in ../*.png ../*.jpg ../*.jpeg ../*.webp; do
   [ -f "$f" ] || continue
+  case "$f" in *wallpaper*) continue;; esac
   W=$(identify -format "%w" "$f" 2>/dev/null || echo 0)
   H=$(identify -format "%h" "$f" 2>/dev/null || echo 0)
   echo "$f ${W}x${H}"
@@ -22,6 +23,7 @@ for f in ../*.png ../*.jpg ../*.jpeg ../*.webp; do
   if [ "$W" -gt $((H*13/10)) ]; then OWNER="$f"; else LOGO="$f"; fi
 done
 echo "LOGO=$LOGO OWNER=$OWNER"
+ls -lh ../wallpaper.png || echo "NO WALLPAPER"
 
 find iso -name "*.cfg" -exec sed -i 's/Bliss OS/Clock OS/g; s/BlissOS/Clock OS/g; s/Bliss/Clock OS/g' {} +
 
@@ -46,7 +48,14 @@ for p in $(sudo find "$S" -name "build.prop"); do
   sudo sed -i 's/Bliss OS/Clock OS/g; s/BlissOS/Clock OS/g' "$p" || true
   echo "ro.clockos.owner=Abdulrahman Ibrahim" | sudo tee -a "$p" >/dev/null
   echo "ro.clockos.made=Made in Iraq" | sudo tee -a "$p" >/dev/null
+  echo "ro.setupwizard.mode=DISABLED" | sudo tee -a "$p" >/dev/null
 done
+
+for g in GmsCore PrebuiltGmsCore GoogleServicesFramework Phonesky GoogleLoginService ConfigUpdater GoogleBackupTransport GoogleOneTimeInitializer Velvet GooglePartnerSetup GoogleFeedback SetupWizard LineageSetupWizard GoogleSetupWizard Blissify BlissUpdater AboutBliss BlissExtras; do
+  sudo rm -rf "$S/priv-app/$g" "$S/app/$g" "$S/product/priv-app/$g" "$S/product/app/$g" "$S/system_ext/priv-app/$g" "$S/system_ext/app/$g"
+  echo "removed $g"
+done
+sudo find "$S" -maxdepth 4 \( -iname "*setupwizard*" -o -iname "*bliss*" -o -iname "*gms*" \) | head -30
 
 addapp() {
   src=$(ls $1 2>/dev/null | head -1)
@@ -93,6 +102,33 @@ if [ -f partner-unsigned.apk ]; then
   sudo mkdir -p "$S/app/ClockOSPartner"
   sudo cp partner.apk "$S/app/ClockOSPartner/ClockOSPartner.apk"
   sudo chmod 644 "$S/app/ClockOSPartner/ClockOSPartner.apk"
+fi
+
+if [ -f ../wallpaper.png ]; then
+  convert ../wallpaper.png -resize 1920x1080^ -gravity center -extent 1920x1080 default_wallpaper.png
+  sudo mkdir -p "$S/media"
+  sudo cp default_wallpaper.png "$S/media/wallpaper.png"
+  for fw in $(sudo find "$S" -name "framework-res.apk"); do
+    echo "wallpaper into $fw"
+    sudo cp "$fw" fw.apk
+    sudo chmod +w fw.apk
+    python3 - <<'PY'
+import zipfile, shutil
+src="fw.apk"; out="fw-new.apk"
+wall=open("default_wallpaper.png","rb").read()
+zin=zipfile.ZipFile(src)
+zout=zipfile.ZipFile(out,"w",zipfile.ZIP_STORED)
+for item in zin.infolist():
+    data=zin.read(item.filename)
+    if item.filename.endswith("default_wallpaper.png") or item.filename.endswith("default_wallpaper.jpg"):
+        data=wall
+        print("replaced", item.filename)
+    zout.writestr(item, data)
+zout.close(); zin.close()
+shutil.move(out, src)
+PY
+    sudo cp fw.apk "$fw"
+  done
 fi
 
 mkdir -p bootanim/part0 bootanim/part1
