@@ -10,7 +10,8 @@ done
 cat part.0* > bliss.iso
 ls -lh bliss.iso
 mkdir -p iso && 7z x -y bliss.iso -oiso >/dev/null
-ls -lh iso
+find iso -maxdepth 3 -type f | head -50
+ls -lhR iso | head -100
 
 LOGO=""; OWNER=""
 for f in ../Meta_AI*.png ../Meta_AI*.jpg ../boot-logo.png ../owner.png; do
@@ -26,19 +27,28 @@ for p in $(find iso -iname "*.png" | grep -i -E "grub|theme|background|splash");
   convert -size 1920x1080 xc:black "$p" || true
 done
 
-if [ -f iso/initrd.img ]; then
+INITRD=$(find iso -name "initrd.img" | head -1)
+if [ -n "$INITRD" ]; then
+  INITRD=$(realpath "$INITRD")
   mkdir -p initrd && cd initrd
-  zcat ../iso/initrd.img | cpio -idmv || true
+  zcat "$INITRD" | cpio -idmv || true
   grep -rl -i "bliss" . 2>/dev/null | while read f; do
     sed -i '/[Bb]liss/d' "$f" || true
   done
-  find . | cpio -o -H newc | gzip > ../iso/initrd.img
+  find . | cpio -o -H newc | gzip > "$INITRD"
   cd ..
 fi
 
-unsquashfs -d sfs iso/system.sfs
+SYSFS=$(find iso -name "*.sfs" | head -1)
+echo "SYSFS=$SYSFS"
+unsquashfs -d sfs "$SYSFS"
+ls -lh sfs
 mkdir -p sys
-sudo mount -o loop sfs/system.img sys
+if [ -f sfs/system.img ]; then
+  sudo mount -o loop sfs/system.img sys
+else
+  sudo mount --bind sfs sys
+fi
 S=sys/system
 [ -d "$S" ] || S=sys
 ls "$S"
@@ -101,7 +111,7 @@ if [ -n "$WALL" ]; then
 fi
 
 sudo umount sys
-mksquashfs sfs iso/system.sfs -noappend -comp gzip
+mksquashfs sfs "$SYSFS" -noappend -comp gzip
 xorriso -as mkisofs -o ../out/ClockOS.iso -b boot/grub/i386-pc/eltorito.img -c boot/boot.cat -no-emul-boot -boot-load-size 4 -boot-info-table --grub2-boot-info --grub2-mbr iso/boot/grub/i386-pc/boot_hybrid.img -eltorito-alt-boot -e boot/grub/efi.img -no-emul-boot -isohybrid-gpt-basdat -V "ClockOS" iso || \
 xorriso -as mkisofs -o ../out/ClockOS.iso -V "ClockOS" iso
 ls -lh ../out
