@@ -1,14 +1,14 @@
 #!/bin/bash
-set -ex
+set -x
 sudo apt-get update
 sudo apt-get install -y p7zip-full squashfs-tools xorriso imagemagick zip unzip curl python3 file erofs-utils e2fsprogs
 ls -lh ..
 mkdir -p work out
 cd work
-for i in 000 001 002 003 004; do
-  curl -L --fail -o part.$i "https://github.com/tguhjhhhhh-ops/Clock-os/releases/download/parts-latest/ClockOS.iso.$i" || true
+for i in 0 1 2 3 4; do
+  curl -L --fail -o part.$i "https://github.com/tguhjhhhhh-ops/Clock-os/releases/download/parts-latest/ClockOS.iso$i" || true
 done
-cat part.0* > bliss.iso
+cat part.* > bliss.iso
 ls -lh bliss.iso
 mkdir -p iso && 7z x -y bliss.iso -oiso >/dev/null
 ls -lh iso
@@ -19,7 +19,7 @@ for f in ../*.png ../*.jpg ../*.jpeg ../*.webp; do
   [ -f "$f" ] || continue
   W=$(identify -format "%w" "$f" 2>/dev/null || echo 0)
   H=$(identify -format "%h" "$f" 2>/dev/null || echo 0)
-  echo "IMG $f ${W}x${H}"
+  echo "$f ${W}x${H}"
   [ "$W" -gt 0 ] || continue
   if [ "$W" -gt $((H*13/10)) ]; then OWNER="$f"; else LOGO="$f"; fi
 done
@@ -27,7 +27,7 @@ echo "LOGO=$LOGO OWNER=$OWNER"
 
 find iso -name "*.cfg" -exec sed -i 's/Bliss OS/Clock OS/g; s/BlissOS/Clock OS/g; s/Bliss/Clock OS/g' {} +
 find iso -name "*.cfg" -exec sed -i 's|\(linux.*\)|\1 quiet loglevel=0|' {} +
-for p in $(find iso -iname "*.png" | grep -i -E "grub|theme|background|splash"); do
+for p in $(find iso -name "*.png" | grep -i -E "grub|theme|background|splash"); do
   convert -size 1920x1080 xc:black "$p" || true
 done
 
@@ -36,7 +36,7 @@ if [ -n "$INITRD" ]; then
   INITRD=$(realpath "$INITRD")
   mkdir -p initrd && cd initrd
   zcat "$INITRD" | cpio -idmv || true
-  grep -rl -i "bliss" . 2>/dev/null | while read f; do
+  for f in $(grep -rl -i "bliss" . 2>/dev/null); do
     sed -i '/[Bb]liss/d' "$f" || true
   done
   find . | cpio -o -H newc | gzip > "$INITRD"
@@ -60,7 +60,7 @@ S=sys/system
 ls "$S"
 
 sudo find "$S" -iname "*taskbar*" -o -iname "*smartdock*" -o -iname "*smart-dock*" -o -iname "*aboutbliss*" -o -iname "*blissify*" | while read f; do
-  echo "REMOVE $f"; sudo rm -rf "$f"
+  echo "remove $f"; sudo rm -rf "$f"
 done
 sudo find "$S/app" "$S/priv-app" -maxdepth 1 -iname "Launcher3*" -exec rm -rf {} + 2>/dev/null || true
 
@@ -73,12 +73,12 @@ done
 addapp() {
   src=$(ls $1 2>/dev/null | head -1)
   if [ -n "$src" ]; then
-    echo "ADDAPP $2 $src"
+    echo "app $2 $src"
     sudo mkdir -p "$S/app/$2"
     sudo cp "$src" "$S/app/$2/$2.apk"
     sudo chmod 644 "$S/app/$2/$2.apk"
   else
-    echo "MISSING $2"
+    echo "missing $2"
   fi
 }
 addapp "../F-Droid.apk" FDroid
@@ -86,26 +86,17 @@ addapp "../uptodown*.apk" WinTop
 addapp "../app-release*.apk" Nova
 addapp "../*15*.apk" Moraslti
 
-CODE=$(curl -s https://f-droid.org/api/v1/packages/org.documentfoundation.libreoffice | python3 -c "import sys,json;print(json.load(sys.stdin)['suggestedVersionCode'])" || true)
-if [ -n "$CODE" ]; then
-  curl -L -o office.apk "https://f-droid.org/repo/org.documentfoundation.libreoffice_$CODE.apk" || true
-  if [ -s office.apk ]; then
-    sudo mkdir -p "$S/app/Office"
-    sudo cp office.apk "$S/app/Office/Office.apk"
-  fi
-fi
-
 mkdir -p bootanim/part0 bootanim/part1
 if [ -n "$LOGO" ]; then
-  convert "$LOGO" -resize 900x900 -background black -gravity center -extent 1920x1080 bootanim/part0/frame.png
+  convert "$LOGO" -resize 900x900 -background black -gravity center -extent 1080x1920 bootanim/part0/frame.png
 else
-  convert -size 1920x1080 xc:black -fill white -gravity center -pointsize 120 -annotate 0 "CLOCK OS" bootanim/part0/frame.png
+  convert -size 1080x1920 xc:black -fill white -gravity center -pointsize 120 -annotate 0 "Clock OS" bootanim/part0/frame.png
 fi
 for i in $(seq -w 1 30); do cp bootanim/part0/frame.png bootanim/part0/frame$i.png; done
 if [ -n "$OWNER" ]; then
-  convert "$OWNER" -resize 1920x1080 -background black -gravity center -extent 1920x1080 bootanim/part1/frame.png
+  convert "$OWNER" -resize 1080x1920 -background black -gravity center -extent 1080x1920 bootanim/part1/frame.png
 else
-  convert -size 1920x1080 xc:black -fill white -gravity center -pointsize 80 -annotate 0 "Made in Iraq" bootanim/part1/frame.png
+  convert -size 1080x1920 xc:black -fill white -gravity south -pointsize 80 -annotate 0 "Made in Iraq" bootanim/part1/frame.png
 fi
 printf "1920 1080 10\np 1 0 part0\np 0 0 part1\n" > bootanim/desc.txt
 (cd bootanim && zip -0 -r ../bootanimation.zip desc.txt part0 part1 >/dev/null)
@@ -113,13 +104,13 @@ sudo mkdir -p "$S/media"
 sudo cp bootanimation.zip "$S/media/bootanimation.zip"
 
 if [ -n "$LOGO" ]; then
-  convert "$LOGO" -resize 1920x1080 -background black -gravity center -extent 1920x1080 wallpaper.jpg
+  convert "$LOGO" -resize 1080x1920 wallpaper.jpg
   sudo cp wallpaper.jpg "$S/media/wallpaper.jpg" || true
   FW=$(sudo find "$S" -name "framework-res.apk" | head -1)
   if [ -n "$FW" ]; then
     mkdir -p fw/res/drawable-nodpi
     cp wallpaper.jpg fw/res/drawable-nodpi/default_wallpaper.jpg
-    (cd fw && zip -r "$OLDPWD/$FW" res >/dev/null) || true
+    (cd fw && zip -r "$OLDPWD/$FW" res >/dev/null)
   fi
 fi
 
