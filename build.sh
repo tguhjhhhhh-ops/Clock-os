@@ -1,7 +1,7 @@
 #!/bin/bash
 set -x
 sudo apt-get update
-sudo apt-get install -y p7zip-full squashfs-tools xorriso imagemagick zip unzip curl python3 file erofs-utils e2fsprogs aapt zipalign default-jdk-headless apksigner android-sdk-platform-23
+sudo apt-get install -y p7zip-full squashfs-tools xorriso imagemagick zip unzip curl python3 file erofs-utils e2fsprogs aapt apksigner default-jdk-headless
 ls -lh ..
 mkdir -p work out
 cd work
@@ -56,11 +56,11 @@ for p in $(sudo find "$S" -name "build.prop"); do
   echo "ro.setupwizard.mode=DISABLED" | sudo tee -a "$p" >/dev/null
 done
 
-for g in GmsCore PrebuiltGmsCore GoogleServicesFramework Phonesky GoogleLoginService ConfigUpdater GoogleBackupTransport GoogleOneTimeInitializer Velvet GooglePartnerSetup GoogleFeedback SetupWizard LineageSetupWizard GoogleSetupWizard Blissify BlissUpdater AboutBliss BlissExtras; do
+for g in GmsCore PrebuiltGmsCore GoogleServicesFramework Phonesky GoogleLoginService ConfigUpdater GoogleBackupTransport; do
   sudo rm -rf "$S/priv-app/$g" "$S/app/$g" "$S/product/priv-app/$g" "$S/product/app/$g" "$S/system_ext/priv-app/$g" "$S/system_ext/app/$g"
   echo "removed $g"
 done
-sudo rm -f "$S/product/overlay/BlissConfigOverlay.apk" "$S/product/overlay/GmsOverlay.apk" "$S/product/overlay/GmsSettingsProviderOverlay.apk"
+sudo rm -f "$S/product/overlay/BlissConfigOverlay.apk" "$S/product/overlay/GmsOverlay.apk" "$S/product/overlay/GmsSettingsOverlay.apk"
 sudo find "$S" -maxdepth 4 \( -iname "*setupwizard*" -o -iname "*bliss*" -o -iname "*gms*" \) | head -30
 
 addapp() {
@@ -71,18 +71,18 @@ addapp() {
     sudo cp "$src" "$S/app/$2/$2.apk"
     sudo chmod 644 "$S/app/$2/$2.apk"
   else
-    echo "missing $2"
+    echo "MISSING APP $2 $1"
   fi
 }
-addapp "../F-Droid.apk" FDroid
+addapp "../F-Droid.apk" F-Droid
 addapp "../uptodown*.apk" WinTop
 addapp "../app-release*.apk" Nova
 addapp "../*15*.apk" Moraslti
 
-mkdir -p search/src/com/clockos/search search/res/layout search/res/xml search/res/drawable search/classes
+mkdir -p search/res/layout search/res/drawable search/res/xml search/src/com/clockos/search
 cat > search/AndroidManifest.xml <<'EOF'
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.clockos.search" android:versionCode="1" android:versionName="1.0">
-  <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="23"/>
+  <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="33"/>
   <application android:label="Clock Search" android:theme="@android:style/Theme.Material.Light.NoActionBar">
     <activity android:name=".MainActivity" android:exported="true">
       <intent-filter>
@@ -100,19 +100,19 @@ cat > search/AndroidManifest.xml <<'EOF'
 </manifest>
 EOF
 cat > search/res/layout/widget.xml <<'EOF'
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/bar" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/bar_bg" android:gravity="center_vertical" android:padding="14dp">
-  <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="🕐" android:textSize="20sp"/>
-  <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginLeft="10dp" android:text="ابحث في Clock OS" android:textColor="#555555" android:textSize="16sp"/>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/bar" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" android:padding="14dp" android:background="@drawable/bar_bg">
+  <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="🔍" android:textSize="18sp"/>
+  <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="ابحث في Clock OS" android:textSize="16sp" android:layout_marginLeft="10dp"/>
 </LinearLayout>
 EOF
 cat > search/res/drawable/bar_bg.xml <<'EOF'
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
   <corners android:radius="28dp"/>
-  <solid android:color="#FFFFFF"/>
+  <solid android:color="#FFFFFFFF"/>
 </shape>
 EOF
 cat > search/res/xml/widget_info.xml <<'EOF'
-<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android" android:minWidth="250dp" android:minHeight="48dp" android:initialLayout="@layout/widget" android:resizeMode="horizontal"/>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android" android:minWidth="250dp" android:minHeight="56dp" android:initialLayout="@layout/widget" android:resizeMode="horizontal"/>
 EOF
 cat > search/src/com/clockos/search/MainActivity.java <<'EOF'
 package com.clockos.search;
@@ -170,15 +170,15 @@ public class SearchWidget extends AppWidgetProvider {
   }
 }
 EOF
-AJAR=$(find /usr/lib/android-sdk -name android.jar | head -1)
-echo "android.jar $AJAR"
+AJAR=$(ls /usr/lib/android-sdk/platforms/*/android.jar 2>/dev/null | head -1)
+echo "android.jar=$AJAR"
 aapt package -f -M search/AndroidManifest.xml -S search/res -I "$AJAR" -F search-unsigned.apk -J search/src
 javac -cp "$AJAR" -d search/classes $(find search/src -name "*.java")
 curl -L -o r8.jar "https://storage.googleapis.com/r8-releases/raw/8.5.35/r8.jar"
-java -cp r8.jar com.android.tools.r8.D8 --output search/classes.dex --lib "$AJAR" $(find search/classes -name "*.class")
+java -cp r8.jar com.android.tools.r8.D8 --output search/classes.dex --lib "$AJAR" $(find search -name "*.class")
 ls -lh search/classes.dex
 zip -j search-unsigned.apk search/classes.dex
-keytool -genkeypair -keystore debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=ClockOS" >/dev/null 2>&1 || true
+keytool -genkeypair -keystore debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=ClockOS" || true
 zipalign -f 4 search-unsigned.apk search-aligned.apk
 apksigner sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android --out ClockSearch.apk search-aligned.apk
 ls -lh ClockSearch.apk
@@ -200,30 +200,32 @@ cat > partner/res/values/attrs.xml <<'EOF'
 EOF
 X=0
 {
-echo '<favorites xmlns:launcher="http://schemas.android.com/apk/res-auto/com.android.launcher3">'
-for apk in ../F-Droid.apk ../uptodown*.apk ../app-release*.apk ../*15*.apk; do
-  [ -f "$apk" ] || continue
-  PKG=$(aapt dump badging "$apk" 2>/dev/null | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
-  ACT=$(aapt dump badging "$apk" 2>/dev/null | sed -n "s/^launchable-activity: name='\([^']*\)'.*/\1/p")
-  echo "desktop $apk $PKG $ACT"
-  if [ -n "$PKG" ] && [ -n "$ACT" ]; then
-    echo "  <favorite launcher:packageName=\"$PKG\" launcher:className=\"$ACT\" launcher:screen=\"0\" launcher:x=\"$X\" launcher:y=\"0\"/>"
-    X=$((X+1))
-  fi
-done
-echo '  <appwidget launcher:packageName="com.clockos.search" launcher:className="com.clockos.search.SearchWidget" launcher:screen="0" launcher:x="0" launcher:y="2" launcher:spanX="4" launcher:spanY="1"/>'
-echo '</favorites>'
+  echo '<favorites xmlns:launcher="http://schemas.android.com/apk/res-auto/com.android.launcher3">'
+  for apk in ../F-Droid.apk ../uptodown*.apk ../app-release*.apk ../*15*.apk; do
+    [ -f "$apk" ] || continue
+    PKG=$(aapt dump badging "$apk" 2>/dev/null | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
+    ACT=$(aapt dump badging "$apk" 2>/dev/null | sed -n "s/^launchable-activity: name='\([^']*\)'.*/\1/p")
+    echo "desktop $apk $PKG $ACT" >&2
+    if [ -n "$PKG" ] && [ -n "$ACT" ]; then
+      echo "  <favorite launcher:packageName=\"$PKG\" launcher:className=\"$ACT\" launcher:screen=\"0\" launcher:x=\"$X\" launcher:y=\"1\"/>"
+      X=$((X+1))
+    fi
+  done
+  echo '  <appwidget launcher:packageName="com.clockos.search" launcher:className="com.clockos.search.SearchWidget" launcher:screen="0" launcher:x="0" launcher:y="0" launcher:spanX="4" launcher:spanY="1"/>'
+  echo '</favorites>'
 } > partner/res/xml/default_layout.xml
 cat partner/res/xml/default_layout.xml
 cat > partner/AndroidManifest.xml <<'EOF'
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.android.partnerbrowsercustomizations" android:versionCode="1" android:versionName="1.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.android.partnerbrowsercustomizations">
   <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="33"/>
   <application android:label="ClockOS Partner" android:hasCode="false"/>
 </manifest>
 EOF
 aapt package -f -M partner/AndroidManifest.xml -S partner/res -I "$AJAR" -F partner-unsigned.apk
 ls -lh partner-unsigned.apk
-zipalign -f 4 partner-unsigned.apk partner.apk || cp partner-unsigned.apk partner.apk
+zipalign -f 4 partner-unsigned.apk partner-aligned.apk
+apksigner sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android --out partner.apk partner-aligned.apk
+ls -lh partner.apk
 sudo mkdir -p "$S/app/ClockOSPartner"
 sudo cp partner.apk "$S/app/ClockOSPartner/ClockOSPartner.apk"
 sudo chmod 644 "$S/app/ClockOSPartner/ClockOSPartner.apk"
@@ -232,7 +234,7 @@ if [ -n "$WALL" ]; then
   convert "$WALL" -resize 1920x1080^ -gravity center -extent 1920x1080 default_wallpaper.png
   sudo mkdir -p "$S/media"
   sudo cp default_wallpaper.png "$S/media/wallpaper.png"
-  for fw in $(sudo find "$S" -name "framework-res.apk"); do
+  for fw in $(sudo find "$S" -name "framework-res-none.apk"); do
     echo "wallpaper into $fw"
     sudo cp "$fw" fw.apk
     sudo chmod +w fw.apk
@@ -244,7 +246,7 @@ zin=zipfile.ZipFile(src)
 zout=zipfile.ZipFile(out,"w",zipfile.ZIP_STORED)
 for item in zin.infolist():
     data=zin.read(item.filename)
-    if item.filename.endswith("default_wallpaper.png") or item.filename.endswith("default_wallpaper.jpg"):
+    if item.filename.endswith("default_wallpaper.jpg") or item.filename.endswith("default_wallpaper.png"):
         data=wall
         print("replaced", item.filename)
     zout.writestr(item, data)
@@ -257,17 +259,20 @@ fi
 
 mkdir -p bootanim/part0 bootanim/part1
 if [ -n "$LOGO" ]; then
-  convert "$LOGO" -resize 900x900 -background black -gravity center -extent 1920x1080 bootanim/part0/frame.png
+  convert "$LOGO" -resize 900x900 -background black -gravity center -extent 1080x1920 bootanim/part0/frame.png
 else
-  convert -size 1920x1080 xc:black -fill white -gravity center -pointsize 120 -annotate 0 "Clock OS" bootanim/part0/frame.png
+  convert -size 1080x1920 xc:black -fill white -gravity center -pointsize 120 -annotate 0 "Clock OS" bootanim/part0/frame.png
 fi
 for i in $(seq -w 1 30); do cp bootanim/part0/frame.png bootanim/part0/frame$i.png; done
+rm -f bootanim/part0/frame.png
 if [ -n "$OWNER" ]; then
-  convert "$OWNER" -resize 1920x1080 -background black -gravity center -extent 1920x1080 bootanim/part1/frame.png
+  convert "$OWNER" -resize 1080x1920 -background black -gravity center -extent 1080x1920 bootanim/part1/frame.png
 else
-  convert -size 1920x1080 xc:black -fill white -gravity center -pointsize 80 -annotate 0 "Made in Iraq" bootanim/part1/frame.png
+  convert -size 1080x1920 xc:black -fill white -gravity center -pointsize 80 -annotate 0 "Made in Iraq" bootanim/part1/frame.png
 fi
-printf "1920 1080 10\np 1 0 part0\np 0 0 part1\n" > bootanim/desc.txt
+for i in $(seq -w 1 30); do cp bootanim/part1/frame.png bootanim/part1/frame$i.png; done
+rm -f bootanim/part1/frame.png
+printf "1080 1920 10\np 1 0 part0\np 0 0 part1\n" > bootanim/desc.txt
 (cd bootanim && zip -0 -r ../bootanimation.zip desc.txt part0 part1 >/dev/null)
 sudo mkdir -p "$S/media"
 sudo cp bootanimation.zip "$S/media/bootanimation.zip"
@@ -280,3 +285,4 @@ xorriso -indev bliss.iso -outdev ../out/ClockOS.iso -boot_image any replay -over
 ls -lh ../out
 OUTSIZE=$(stat -c%s ../out/ClockOS.iso)
 if [ "$OUTSIZE" -lt 2000000000 ]; then echo "OUTPUT TOO SMALL $OUTSIZE"; exit 1; fi
+echo "DONE ClockOS.iso $OUTSIZE"
