@@ -23,7 +23,10 @@ for f in ../*.png ../*.jpg ../*.jpeg ../*.webp; do
   if [ "$W" -gt $((H*13/10)) ]; then OWNER="$f"; else LOGO="$f"; fi
 done
 echo "LOGO=$LOGO OWNER=$OWNER"
-ls -lh ../wallpaper.png || echo "NO WALLPAPER"
+WALL=""
+[ -f ../wallpaper.png ] && WALL=../wallpaper.png
+[ -z "$WALL" ] && WALL="$OWNER"
+echo "WALLPAPER FILE=$WALL"
 
 find iso -name "*.cfg" -exec sed -i 's/Bliss OS/Clock OS/g; s/BlissOS/Clock OS/g; s/Bliss/Clock OS/g' {} +
 
@@ -218,16 +221,15 @@ cat > partner/AndroidManifest.xml <<'EOF'
   <application android:label="ClockOS Partner" android:hasCode="false"/>
 </manifest>
 EOF
-aapt package -f -M partner/AndroidManifest.xml -S partner/res -F partner-unsigned.apk || true
-if [ -f partner-unsigned.apk ]; then
-  zipalign -f 4 partner-unsigned.apk partner.apk || cp partner-unsigned.apk partner.apk
-  sudo mkdir -p "$S/app/ClockOSPartner"
-  sudo cp partner.apk "$S/app/ClockOSPartner/ClockOSPartner.apk"
-  sudo chmod 644 "$S/app/ClockOSPartner/ClockOSPartner.apk"
-fi
+aapt package -f -M partner/AndroidManifest.xml -S partner/res -I "$AJAR" -F partner-unsigned.apk
+ls -lh partner-unsigned.apk
+zipalign -f 4 partner-unsigned.apk partner.apk || cp partner-unsigned.apk partner.apk
+sudo mkdir -p "$S/app/ClockOSPartner"
+sudo cp partner.apk "$S/app/ClockOSPartner/ClockOSPartner.apk"
+sudo chmod 644 "$S/app/ClockOSPartner/ClockOSPartner.apk"
 
-if [ -f ../wallpaper.png ]; then
-  convert ../wallpaper.png -resize 1920x1080^ -gravity center -extent 1920x1080 default_wallpaper.png
+if [ -n "$WALL" ]; then
+  convert "$WALL" -resize 1920x1080^ -gravity center -extent 1920x1080 default_wallpaper.png
   sudo mkdir -p "$S/media"
   sudo cp default_wallpaper.png "$S/media/wallpaper.png"
   for fw in $(sudo find "$S" -name "framework-res.apk"); do
