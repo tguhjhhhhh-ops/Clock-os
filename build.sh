@@ -1,7 +1,7 @@
 #!/bin/bash
 set -x
 sudo apt-get update
-sudo apt-get install -y p7zip-full squashfs-tools xorriso imagemagick zip unzip curl python3 file erofs-utils e2fsprogs aapt zipalign default-jdk-headless dx apksigner android-sdk-platform-23
+sudo apt-get install -y p7zip-full squashfs-tools xorriso imagemagick zip unzip curl python3 file erofs-utils e2fsprogs aapt zipalign default-jdk-headless apksigner android-sdk-platform-23
 ls -lh ..
 mkdir -p work out
 cd work
@@ -57,6 +57,7 @@ for g in GmsCore PrebuiltGmsCore GoogleServicesFramework Phonesky GoogleLoginSer
   sudo rm -rf "$S/priv-app/$g" "$S/app/$g" "$S/product/priv-app/$g" "$S/product/app/$g" "$S/system_ext/priv-app/$g" "$S/system_ext/app/$g"
   echo "removed $g"
 done
+sudo rm -f "$S/product/overlay/BlissConfigOverlay.apk" "$S/product/overlay/GmsOverlay.apk" "$S/product/overlay/GmsSettingsProviderOverlay.apk"
 sudo find "$S" -maxdepth 4 \( -iname "*setupwizard*" -o -iname "*bliss*" -o -iname "*gms*" \) | head -30
 
 addapp() {
@@ -170,8 +171,10 @@ AJAR=$(find /usr/lib/android-sdk -name android.jar | head -1)
 echo "android.jar $AJAR"
 aapt package -f -M search/AndroidManifest.xml -S search/res -I "$AJAR" -F search-unsigned.apk -J search/src
 javac -cp "$AJAR" -d search/classes $(find search/src -name "*.java")
-dx --dex --output=search/classes.dex search/classes
-cd search && zip -j ../search-unsigned.apk classes.dex >/dev/null && cd ..
+curl -L -o r8.jar "https://storage.googleapis.com/r8-releases/raw/8.5.35/r8.jar"
+java -cp r8.jar com.android.tools.r8.D8 --output search/classes.dex --lib "$AJAR" $(find search/classes -name "*.class")
+ls -lh search/classes.dex
+zip -j search-unsigned.apk search/classes.dex
 keytool -genkeypair -keystore debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=ClockOS" >/dev/null 2>&1 || true
 zipalign -f 4 search-unsigned.apk search-aligned.apk
 apksigner sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android --out ClockSearch.apk search-aligned.apk
@@ -180,7 +183,18 @@ sudo mkdir -p "$S/app/ClockSearch"
 sudo cp ClockSearch.apk "$S/app/ClockSearch/ClockSearch.apk"
 sudo chmod 644 "$S/app/ClockSearch/ClockSearch.apk"
 
-mkdir -p partner/res/xml
+mkdir -p partner/res/xml partner/res/values
+cat > partner/res/values/attrs.xml <<'EOF'
+<resources>
+  <attr name="packageName" format="string"/>
+  <attr name="className" format="string"/>
+  <attr name="screen" format="integer"/>
+  <attr name="x" format="integer"/>
+  <attr name="y" format="integer"/>
+  <attr name="spanX" format="integer"/>
+  <attr name="spanY" format="integer"/>
+</resources>
+EOF
 X=0
 {
 echo '<favorites xmlns:launcher="http://schemas.android.com/apk/res-auto/com.android.launcher3">'
