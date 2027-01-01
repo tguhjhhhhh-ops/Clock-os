@@ -1,7 +1,7 @@
 #!/bin/bash
 set -x
 sudo apt-get update
-sudo apt-get install -y p7zip-full squashfs-tools xorriso imagemagick zip unzip curl python3 file erofs-utils e2fsprogs aapt zipalign
+sudo apt-get install -y p7zip-full squashfs-tools xorriso imagemagick zip unzip curl python3 file erofs-utils e2fsprogs aapt zipalign default-jdk-headless dx apksigner android-sdk-platform-23
 ls -lh ..
 mkdir -p work out
 cd work
@@ -45,7 +45,9 @@ ls "$S"
 if [ ! -d "$S/app" ]; then echo "SYSTEM NOT MOUNTED"; exit 1; fi
 
 for p in $(sudo find "$S" -name "build.prop"); do
-  sudo sed -i 's/Bliss OS/Clock OS/g; s/BlissOS/Clock OS/g' "$p" || true
+  sudo sed -i 's/Bliss OS/Clock OS/g; s/BlissOS/Clock OS/g; s/Bliss/Clock OS/g' "$p" || true
+  sudo sed -i 's/^ro.build.display.id=.*/ro.build.display.id=ClockOS-1.0/' "$p" || true
+  sudo sed -i 's/^ro.modversion=.*/ro.modversion=ClockOS-1.0/' "$p" || true
   echo "ro.clockos.owner=Abdulrahman Ibrahim" | sudo tee -a "$p" >/dev/null
   echo "ro.clockos.made=Made in Iraq" | sudo tee -a "$p" >/dev/null
   echo "ro.setupwizard.mode=DISABLED" | sudo tee -a "$p" >/dev/null
@@ -73,6 +75,111 @@ addapp "../uptodown*.apk" WinTop
 addapp "../app-release*.apk" Nova
 addapp "../*15*.apk" Moraslti
 
+mkdir -p search/src/com/clockos/search search/res/layout search/res/xml search/res/drawable search/classes
+cat > search/AndroidManifest.xml <<'EOF'
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.clockos.search" android:versionCode="1" android:versionName="1.0">
+  <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="23"/>
+  <application android:label="Clock Search" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+    <activity android:name=".MainActivity" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity>
+    <receiver android:name=".SearchWidget" android:exported="true">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info"/>
+    </receiver>
+  </application>
+</manifest>
+EOF
+cat > search/res/layout/widget.xml <<'EOF'
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/bar" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/bar_bg" android:gravity="center_vertical" android:padding="14dp">
+  <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="🕐" android:textSize="20sp"/>
+  <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginLeft="10dp" android:text="ابحث في Clock OS" android:textColor="#555555" android:textSize="16sp"/>
+</LinearLayout>
+EOF
+cat > search/res/drawable/bar_bg.xml <<'EOF'
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+  <corners android:radius="28dp"/>
+  <solid android:color="#FFFFFF"/>
+</shape>
+EOF
+cat > search/res/xml/widget_info.xml <<'EOF'
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android" android:minWidth="250dp" android:minHeight="48dp" android:initialLayout="@layout/widget" android:resizeMode="horizontal"/>
+EOF
+cat > search/src/com/clockos/search/MainActivity.java <<'EOF'
+package com.clockos.search;
+import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.inputmethod.EditorInfo;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import java.net.URLEncoder;
+public class MainActivity extends Activity {
+  protected void onCreate(Bundle b) {
+    super.onCreate(b);
+    LinearLayout root = new LinearLayout(this);
+    root.setOrientation(LinearLayout.VERTICAL);
+    root.setGravity(Gravity.TOP);
+    root.setPadding(40, 60, 40, 40);
+    final EditText box = new EditText(this);
+    box.setHint("ابحث في Clock OS");
+    box.setSingleLine(true);
+    box.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+    box.setOnEditorActionListener((v, actionId, event) -> {
+      try {
+        String q = URLEncoder.encode(box.getText().toString(), "UTF-8");
+        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.bing.com/search?q=" + q)));
+        finish();
+      } catch (Exception e) {}
+      return true;
+    });
+    root.addView(box);
+    setContentView(root);
+    box.requestFocus();
+  }
+}
+EOF
+cat > search/src/com/clockos/search/SearchWidget.java <<'EOF'
+package com.clockos.search;
+import android.app.PendingIntent;
+import android.appwidget.AppWidgetManager;
+import android.appwidget.AppWidgetProvider;
+import android.content.Context;
+import android.content.Intent;
+import android.widget.RemoteViews;
+public class SearchWidget extends AppWidgetProvider {
+  public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
+    for (int id : ids) {
+      RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget);
+      Intent i = new Intent(c, MainActivity.class);
+      PendingIntent p = PendingIntent.getActivity(c, 0, i, PendingIntent.FLAG_UPDATE_CURRENT);
+      v.setOnClickPendingIntent(R.id.bar, p);
+      m.updateAppWidget(id, v);
+    }
+  }
+}
+EOF
+AJAR=$(find /usr/lib/android-sdk -name android.jar | head -1)
+echo "android.jar $AJAR"
+aapt package -f -M search/AndroidManifest.xml -S search/res -I "$AJAR" -F search-unsigned.apk -J search/src
+javac -cp "$AJAR" -d search/classes $(find search/src -name "*.java")
+dx --dex --output=search/classes.dex search/classes
+cd search && zip -j ../search-unsigned.apk classes.dex >/dev/null && cd ..
+keytool -genkeypair -keystore debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=ClockOS" >/dev/null 2>&1 || true
+zipalign -f 4 search-unsigned.apk search-aligned.apk
+apksigner sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android --out ClockSearch.apk search-aligned.apk
+ls -lh ClockSearch.apk
+sudo mkdir -p "$S/app/ClockSearch"
+sudo cp ClockSearch.apk "$S/app/ClockSearch/ClockSearch.apk"
+sudo chmod 644 "$S/app/ClockSearch/ClockSearch.apk"
+
 mkdir -p partner/res/xml
 X=0
 {
@@ -87,6 +194,7 @@ for apk in ../F-Droid.apk ../uptodown*.apk ../app-release*.apk ../*15*.apk; do
     X=$((X+1))
   fi
 done
+echo '  <appwidget launcher:packageName="com.clockos.search" launcher:className="com.clockos.search.SearchWidget" launcher:screen="0" launcher:x="0" launcher:y="2" launcher:spanX="4" launcher:spanY="1"/>'
 echo '</favorites>'
 } > partner/res/xml/default_layout.xml
 cat partner/res/xml/default_layout.xml
