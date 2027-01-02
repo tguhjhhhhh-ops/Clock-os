@@ -81,7 +81,7 @@ addapp "../uptodown*.apk" WinTop
 addapp "../app-release*.apk" Nova
 addapp "../*15*.apk" Moraslti
 
-mkdir -p search/res/layout search/res/drawable search/res/xml search/src/com/clockos/search
+mkdir -p search/res/layout search/res/drawable search/res/xml search/src/com/clockos/search search/gen
 cat > search/AndroidManifest.xml <<'EOF'
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.clockos.search" android:versionCode="1" android:versionName="1.0">
   <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="33"/>
@@ -174,8 +174,8 @@ public class SearchWidget extends AppWidgetProvider {
 EOF
 AJAR=$(ls /usr/lib/android-sdk/platforms/*/android.jar 2>/dev/null | head -1)
 echo "android.jar=$AJAR"
-aapt package -f -M search/AndroidManifest.xml -S search/res -I "$AJAR" -F search-unsigned.apk -J search/src
-javac -cp "$AJAR" -d search/classes $(find search/src -name "*.java")
+aapt package -f -M search/AndroidManifest.xml -S search/res -I "$AJAR" -J search/gen -F search-unsigned.apk
+javac -cp "$AJAR" -d search/classes $(find search/src search/gen -name "*.java")
 curl -L -o r8.jar "https://storage.googleapis.com/r8-releases/raw/8.5.35/r8.jar"
 java -cp r8.jar com.android.tools.r8.D8 --output search/classes.dex --lib "$AJAR" $(find search -name "*.class")
 ls -lh search/classes.dex
@@ -188,7 +188,7 @@ sudo mkdir -p "$S/app/ClockSearch"
 sudo cp ClockSearch.apk "$S/app/ClockSearch/ClockSearch.apk"
 sudo chmod 644 "$S/app/ClockSearch/ClockSearch.apk"
 
-mkdir -p settings/res/drawable settings/src/com/clockos/settings
+mkdir -p settings/res/drawable settings/src/com/clockos/settings settings/gen
 if [ -n "$LOGO" ]; then
   convert "$LOGO" -resize 192x192 -background none -gravity center -extent 192x192 settings/res/drawable/ic_launcher.png
 else
@@ -264,8 +264,8 @@ public class MainActivity extends Activity {
   }
 }
 EOF
-aapt package -f -M settings/AndroidManifest.xml -S settings/res -I "$AJAR" -F settings-unsigned.apk -J settings/src
-javac -cp "$AJAR" -d settings/classes $(find settings/src -name "*.java")
+aapt package -f -M settings/AndroidManifest.xml -S settings/res -I "$AJAR" -J settings/gen -F settings-unsigned.apk
+javac -cp "$AJAR" -d settings/classes $(find settings/src settings/gen -name "*.java")
 java -cp r8.jar com.android.tools.r8.D8 --output settings/classes.dex --lib "$AJAR" $(find settings -name "*.class")
 zip -j settings-unsigned.apk settings/classes.dex
 zipalign -f 4 settings-unsigned.apk settings-aligned.apk
@@ -324,6 +324,23 @@ if [ -n "$WALL" ]; then
   convert "$WALL" -resize 1920x1080^ -gravity center -extent 1920x1080 default_wallpaper.png
   sudo mkdir -p "$S/media"
   sudo cp default_wallpaper.png "$S/media/wallpaper.png"
+  mkdir -p overlay/res/drawable-nodpi
+  cp default_wallpaper.png overlay/res/drawable-nodpi/default_wallpaper.png
+  cat > overlay/AndroidManifest.xml <<'EOF'
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.clockos.wallpaper.overlay">
+  <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="33"/>
+  <overlay android:targetPackage="android" android:isStatic="true" android:priority="999"/>
+  <application android:label="ClockOS Wallpaper" android:hasCode="false"/>
+</manifest>
+EOF
+  aapt package -f -M overlay/AndroidManifest.xml -S overlay/res -I "$AJAR" -F overlay-unsigned.apk
+  zipalign -f 4 overlay-unsigned.apk overlay-aligned.apk
+  apksigner sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android --out ClockWallpaperOverlay.apk overlay-aligned.apk
+  ls -lh ClockWallpaperOverlay.apk
+  sudo mkdir -p "$S/product/overlay"
+  sudo cp ClockWallpaperOverlay.apk "$S/product/overlay/ClockWallpaperOverlay.apk"
+  sudo chmod 644 "$S/product/overlay/ClockWallpaperOverlay.apk"
+  echo "WALLPAPER OVERLAY INSTALLED"
 fi
 
 mkdir -p bootanim/part0 bootanim/part1
