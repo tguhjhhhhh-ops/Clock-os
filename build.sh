@@ -61,6 +61,8 @@ for g in GmsCore PrebuiltGmsCore GoogleServicesFramework Phonesky GoogleLoginSer
   echo "removed $g"
 done
 sudo rm -f "$S/product/overlay/BlissConfigOverlay.apk" "$S/product/overlay/GmsOverlay.apk" "$S/product/overlay/GmsSettingsOverlay.apk"
+sudo find "$S" -maxdepth 4 -iname "*blissify*" -print
+sudo find "$S" -maxdepth 4 -iname "*blissify*" -exec rm -rf {} + 2>/dev/null || true
 sudo find "$S" -maxdepth 4 \( -iname "*setupwizard*" -o -iname "*bliss*" -o -iname "*gms*" \) | head -30
 
 addapp() {
@@ -186,6 +188,93 @@ sudo mkdir -p "$S/app/ClockSearch"
 sudo cp ClockSearch.apk "$S/app/ClockSearch/ClockSearch.apk"
 sudo chmod 644 "$S/app/ClockSearch/ClockSearch.apk"
 
+mkdir -p settings/res/drawable settings/src/com/clockos/settings
+if [ -n "$LOGO" ]; then
+  convert "$LOGO" -resize 192x192 -background none -gravity center -extent 192x192 settings/res/drawable/ic_launcher.png
+else
+  convert -size 192x192 xc:black -fill white -gravity center -pointsize 60 -annotate 0 "C" settings/res/drawable/ic_launcher.png
+fi
+cat > settings/AndroidManifest.xml <<'EOF'
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.clockos.settings" android:versionCode="1" android:versionName="1.0">
+  <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="33"/>
+  <application android:label="إعدادات Clock OS" android:icon="@drawable/ic_launcher" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+    <activity android:name=".MainActivity" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>
+EOF
+cat > settings/src/com/clockos/settings/MainActivity.java <<'EOF'
+package com.clockos.settings;
+import android.app.Activity;
+import android.content.Intent;
+import android.os.Bundle;
+import android.provider.Settings;
+import android.view.View;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+public class MainActivity extends Activity {
+  void add(LinearLayout root, String label, final String action) {
+    Button b = new Button(this);
+    b.setText(label);
+    b.setTextSize(18);
+    b.setAllCaps(false);
+    b.setOnClickListener(new View.OnClickListener() {
+      public void onClick(View v) {
+        try { startActivity(new Intent(action)); } catch (Exception e) {
+          try { startActivity(new Intent(Settings.ACTION_SETTINGS)); } catch (Exception e2) {}
+        }
+      }
+    });
+    root.addView(b);
+  }
+  protected void onCreate(Bundle b) {
+    super.onCreate(b);
+    ScrollView scroll = new ScrollView(this);
+    LinearLayout root = new LinearLayout(this);
+    root.setOrientation(LinearLayout.VERTICAL);
+    root.setPadding(40, 50, 40, 40);
+    TextView title = new TextView(this);
+    title.setText("إعدادات Clock OS");
+    title.setTextSize(28);
+    root.addView(title);
+    TextView sub = new TextView(this);
+    sub.setText("Made in Iraq - عبدالرحمن ابراهيم");
+    sub.setTextSize(15);
+    root.addView(sub);
+    add(root, "الشبكة والإنترنت", Settings.ACTION_WIFI_SETTINGS);
+    add(root, "بلوتوث", Settings.ACTION_BLUETOOTH_SETTINGS);
+    add(root, "الشاشة والسطوع", Settings.ACTION_DISPLAY_SETTINGS);
+    add(root, "الصوت", Settings.ACTION_SOUND_SETTINGS);
+    add(root, "التطبيقات", Settings.ACTION_APPLICATION_SETTINGS);
+    add(root, "البطارية", Settings.ACTION_BATTERY_SAVER_SETTINGS);
+    add(root, "التخزين", Settings.ACTION_INTERNAL_STORAGE_SETTINGS);
+    add(root, "اللغة والإدخال", Settings.ACTION_INPUT_METHOD_SETTINGS);
+    add(root, "التاريخ والوقت", Settings.ACTION_DATE_SETTINGS);
+    add(root, "الأمان", Settings.ACTION_SECURITY_SETTINGS);
+    add(root, "حول Clock OS", Settings.ACTION_DEVICE_INFO_SETTINGS);
+    add(root, "كل الإعدادات", Settings.ACTION_SETTINGS);
+    scroll.addView(root);
+    setContentView(scroll);
+  }
+}
+EOF
+aapt package -f -M settings/AndroidManifest.xml -S settings/res -I "$AJAR" -F settings-unsigned.apk -J settings/src
+javac -cp "$AJAR" -d settings/classes $(find settings/src -name "*.java")
+java -cp r8.jar com.android.tools.r8.D8 --output settings/classes.dex --lib "$AJAR" $(find settings -name "*.class")
+zip -j settings-unsigned.apk settings/classes.dex
+zipalign -f 4 settings-unsigned.apk settings-aligned.apk
+apksigner sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android --out ClockSettings.apk settings-aligned.apk
+ls -lh ClockSettings.apk
+sudo mkdir -p "$S/app/ClockSettings"
+sudo cp ClockSettings.apk "$S/app/ClockSettings/ClockSettings.apk"
+sudo chmod 644 "$S/app/ClockSettings/ClockSettings.apk"
+
 mkdir -p partner/res/xml partner/res/values
 cat > partner/res/values/attrs.xml <<'EOF'
 <resources>
@@ -211,6 +300,7 @@ X=0
       X=$((X+1))
     fi
   done
+  echo "  <favorite launcher:packageName=\"com.clockos.settings\" launcher:className=\"com.clockos.settings.MainActivity\" launcher:screen=\"0\" launcher:x=\"$X\" launcher:y=\"1\"/>"
   echo '  <appwidget launcher:packageName="com.clockos.search" launcher:className="com.clockos.search.SearchWidget" launcher:screen="0" launcher:x="0" launcher:y="0" launcher:spanX="4" launcher:spanY="1"/>'
   echo '</favorites>'
 } > partner/res/xml/default_layout.xml
