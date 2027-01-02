@@ -5,10 +5,10 @@ sudo apt-get install -y p7zip-full squashfs-tools xorriso imagemagick zip unzip 
 ls -lh ..
 mkdir -p work out
 cd work
-curl -L --fail -o bliss.iso "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS16/Gapps/Generic/Bliss-v16.9.7-x86_64-OFFICIAL-gapps-20241011.iso/download"
+curl -L --fail -o bliss.iso "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS16/FOSS/Generic/Bliss-v16.9.7-x86_64-OFFICIAL-foss-20241011.iso/download"
 ls -lh bliss.iso
 SIZE=$(stat -c%s bliss.iso)
-if [ "$SIZE" -lt 2000000000 ]; then echo "BASE TOO SMALL $SIZE"; exit 1; fi
+if [ "$SIZE" -lt 1200000000 ]; then echo "BASE TOO SMALL $SIZE"; exit 1; fi
 mkdir -p iso && 7z x -y bliss.iso -oiso >/dev/null
 ls -lh iso
 
@@ -234,27 +234,6 @@ if [ -n "$WALL" ]; then
   convert "$WALL" -resize 1920x1080^ -gravity center -extent 1920x1080 default_wallpaper.png
   sudo mkdir -p "$S/media"
   sudo cp default_wallpaper.png "$S/media/wallpaper.png"
-  for fw in $(sudo find "$S" -name "framework-res-none.apk"); do
-    echo "wallpaper into $fw"
-    sudo cp "$fw" fw.apk
-    sudo chmod +w fw.apk
-    python3 - <<'PY'
-import zipfile, shutil
-src="fw.apk"; out="fw-new.apk"
-wall=open("default_wallpaper.png","rb").read()
-zin=zipfile.ZipFile(src)
-zout=zipfile.ZipFile(out,"w",zipfile.ZIP_STORED)
-for item in zin.infolist():
-    data=zin.read(item.filename)
-    if item.filename.endswith("default_wallpaper.jpg") or item.filename.endswith("default_wallpaper.png"):
-        data=wall
-        print("replaced", item.filename)
-    zout.writestr(item, data)
-zout.close(); zin.close()
-shutil.move(out, src)
-PY
-    sudo cp fw.apk "$fw"
-  done
 fi
 
 mkdir -p bootanim/part0 bootanim/part1
@@ -284,5 +263,5 @@ ls -lh iso/system.efs
 xorriso -indev bliss.iso -outdev ../out/ClockOS.iso -boot_image any replay -overwrite on -map iso / -volid "ClockOS" -commit
 ls -lh ../out
 OUTSIZE=$(stat -c%s ../out/ClockOS.iso)
-if [ "$OUTSIZE" -lt 2000000000 ]; then echo "OUTPUT TOO SMALL $OUTSIZE"; exit 1; fi
+if [ "$OUTSIZE" -lt 1200000000 ]; then echo "OUTPUT TOO SMALL $OUTSIZE"; exit 1; fi
 echo "DONE ClockOS.iso $OUTSIZE"
